@@ -234,20 +234,20 @@
     "url": "https://blog.rifzki.my.id",
     "icon": "https://icons.duckduckgo.com/ip3/blog.rifzki.my.id.ico",
     "slug": "blog-rifzki-adiyaksa",
-    "status": "down",
-    "uptime": "99.86%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "84.96%",
-    "uptimeMonth": "93.23%",
-    "uptimeYear": "99.44%",
+    "status": "up",
+    "uptime": "99.87%",
+    "uptimeDay": "98.27%",
+    "uptimeWeek": "84.71%",
+    "uptimeMonth": "93.82%",
+    "uptimeYear": "99.48%",
     "time": 377,
-    "timeDay": 350,
+    "timeDay": 345,
     "timeWeek": 354,
     "timeMonth": 353,
-    "timeYear": 372,
+    "timeYear": 371,
     "dailyMinutesDown": {
-      "2026-11-14": 480,
       "2026-11-15": 126,
+      "2026-11-14": 200,
       "2026-11-16": 20,
       "2026-11-17": 110,
       "2026-11-18": 275,
@@ -259,7 +259,8 @@
       "2026-11-27": 575,
       "2026-11-28": 150,
       "2026-11-29": 285,
-      "2026-11-30": 230
+      "2026-11-30": 230,
+      "2026-12-02": 25
     }
   },
   {
@@ -333,7 +334,7 @@
     "timeMonth": 203,
     "timeYear": 203,
     "dailyMinutesDown": {
-      "2026-12-02": 996,
+      "2026-12-02": 1001,
       "2026-12-01": 1440,
       "2026-11-30": 1440,
       "2026-11-29": 1440,
