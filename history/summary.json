@@ -232,14 +232,14 @@
     "url": "https://blog.rifzki.my.id",
     "icon": "https://icons.duckduckgo.com/ip3/blog.rifzki.my.id.ico",
     "slug": "blog-rifzki-adiyaksa",
-    "status": "down",
+    "status": "up",
     "uptime": "99.88%",
-    "uptimeDay": "99.95%",
-    "uptimeWeek": "91.97%",
-    "uptimeMonth": "94.18%",
+    "uptimeDay": "99.63%",
+    "uptimeWeek": "91.92%",
+    "uptimeMonth": "94.17%",
     "uptimeYear": "99.51%",
     "time": 377,
-    "timeDay": 364,
+    "timeDay": 360,
     "timeWeek": 353,
     "timeMonth": 353,
     "timeYear": 371,
@@ -258,7 +258,7 @@
       "2026-11-29": 285,
       "2026-11-30": 230,
       "2026-12-02": 145,
-      "2026-12-04": 1
+      "2026-12-04": 5
     }
   },
   {
@@ -332,7 +332,7 @@
     "timeMonth": 203,
     "timeYear": 203,
     "dailyMinutesDown": {
-      "2026-12-04": 1137,
+      "2026-12-04": 1142,
       "2026-12-03": 1440,
       "2026-12-02": 1440,
       "2026-12-01": 1440,
@@ -378,7 +378,7 @@
     "slug": "panel-rifzki-my-id",
     "status": "up",
     "uptime": "96.71%",
-    "uptimeDay": "61.16%",
+    "uptimeDay": "61.52%",
     "uptimeWeek": "90.38%",
     "uptimeMonth": "96.71%",
     "uptimeYear": "96.71%",
