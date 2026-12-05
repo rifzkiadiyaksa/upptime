@@ -27,7 +27,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Flag } from "./flag";
 import { useI18n, LANGUAGES } from "./i18n";
-import { SSO } from "./lib/api";
 export const LABELS: Record<string, string> = {
   operational: "Operational",
   degraded: "Degraded",
@@ -155,15 +154,15 @@ export function Shell({
             >
               {dark ? <Sun /> : <Moon />}
             </Button>
-            <a
-              href={
-                admin ? "https://status.rifzki.my.id/" : SSO + "/status-admin"
-              }
-              className="hidden text-xs text-muted-foreground hover:text-foreground sm:flex sm:items-center sm:gap-1"
-            >
-              {t(admin ? "Public status" : "Admin")}
-              <ArrowUpRight className="size-3" />
-            </a>
+            {admin && (
+              <a
+                href="https://status.rifzki.my.id/"
+                className="hidden text-xs text-muted-foreground hover:text-foreground sm:flex sm:items-center sm:gap-1"
+              >
+                {t("Public status")}
+                <ArrowUpRight className="size-3" />
+              </a>
+            )}
           </div>
         </div>
       </header>
@@ -183,15 +182,9 @@ export function Shell({
             Rifzki Adiyaksa
           </a>
         </span>
-        <div className="flex items-center gap-3">
-          <a
-            href={
-              admin ? "https://status.rifzki.my.id/" : SSO + "/status-admin"
-            }
-          >
-            {t(admin ? "Public status" : "Admin")}
-          </a>
-        </div>
+        {admin && (
+          <a href="https://status.rifzki.my.id/">{t("Public status")}</a>
+        )}
       </footer>
     </div>
   );
