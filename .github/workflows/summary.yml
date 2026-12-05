@@ -15,12 +15,10 @@
 
 
 name: Summary CI
+# Legacy Upptime data is retained as a historical archive; no scheduled work.
 on:
-  schedule:
-    - cron: "0 0 * * *"
-  repository_dispatch:
-    types: [summary]
   workflow_dispatch:
+
 concurrency:
   group: ${{ github.repository }}-${{ github.head_ref || github.ref_name }}-upptime
   cancel-in-progress: false
