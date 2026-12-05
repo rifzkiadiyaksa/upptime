@@ -738,13 +738,9 @@ export function AdminApp() {
     <Shell admin>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <p className="text-xs text-muted-foreground">Rifzki Trust</p>
           <h1 className="text-2xl font-semibold tracking-tight">
             {t("Status administration")}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("Manage services, incidents and maintenance through Rifzki ID.")}
-          </p>
         </div>
         {session && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -758,7 +754,6 @@ export function AdminApp() {
       ) : !session ? (
         <Panel
           title="Administrator sign-in"
-          description="Use your existing Rifzki ID session."
         >
           {!available && (
             <ErrorState
@@ -846,9 +841,6 @@ export function AdminApp() {
                   </p>
                   <StateBadge state={data.status} />
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {t("One scheduler. One collector. One source of truth.")}
-                </p>
                 <p className="text-xs text-muted-foreground">
                   {t("Last successful collection")}:{" "}
                   {date(data.lastRun?.completed_at)}. {t("Check interval")}: 5{" "}

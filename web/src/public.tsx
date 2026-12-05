@@ -383,10 +383,7 @@ function PublicHistory({
     };
   }, [page, request]);
   return (
-    <Panel
-      title="Incident history"
-      description="Updates, recovery timelines and root causes."
-    >
+    <Panel title="Incident history">
       {error ? (
         <ErrorState retry={() => setRequest(request + 1)} />
       ) : !result ? (
@@ -691,15 +688,9 @@ export function PublicApp() {
     <Shell>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("Rifzki service availability")}
-          </p>
           <h1 className="text-2xl font-semibold tracking-tight">
             {t("Service status")}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("Current availability, incidents and planned maintenance.")}
-          </p>
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>
@@ -928,21 +919,10 @@ export function PublicApp() {
                       </span>
                       <StateBadge state={data.monitor.status} />
                     </div>
-                    <p className="text-sm text-muted-foreground">
-                      {t("One scheduler. One collector. One source of truth.")}
-                    </p>
                     <p className="text-xs text-muted-foreground">
                       {t("Last successful collection")}{" "}
                       {date(data.monitor.lastRun?.completed_at, true)}
                     </p>
-                    <a
-                      className="text-xs underline"
-                      href="https://github.com/rifzkiadiyaksa/upptime/actions/workflows/monitor.yml"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {t("View monitoring runs")}
-                    </a>
                   </div>
                 </Panel>
               </div>
@@ -953,10 +933,7 @@ export function PublicApp() {
             <PublicHistory services={services} onOpen={setSelected} />
           )}{" "}
           {view === "maintenance" && (
-            <Panel
-              title="Maintenance"
-              description="Planned work and completed windows."
-            >
+            <Panel title="Maintenance">
               <MaintenanceList items={data.maintenance} services={services} />
             </Panel>
           )}

@@ -11,12 +11,12 @@ const translations = new Map(
   [...rows, ...platformRows].map((row) => [row[0], row]),
 );
 export const LANGUAGES = [
-  { value: "en-US", label: "🇺🇸 English (US)" },
-  { value: "id-ID", label: "🇮🇩 Bahasa Indonesia" },
-  { value: "zh-CN", label: "🇨🇳 中文" },
-  { value: "ko-KR", label: "🇰🇷 한국어" },
-  { value: "th-TH", label: "🇹🇭 ไทย" },
-  { value: "ar-SA", label: "🇸🇦 العربية" },
+  { value: "en-US", label: "English (US)", country: "us" },
+  { value: "id-ID", label: "Bahasa Indonesia", country: "id" },
+  { value: "zh-CN", label: "中文", country: "cn" },
+  { value: "ko-KR", label: "한국어", country: "kr" },
+  { value: "th-TH", label: "ไทย", country: "th" },
+  { value: "ar-SA", label: "العربية", country: "sa" },
 ];
 const I18n = createContext({
   locale: "en-US",

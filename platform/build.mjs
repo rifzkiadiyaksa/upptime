@@ -25,7 +25,7 @@ await writeFile(
 // The admin shell is hosted alongside SSO; static Pages never receives an admin credential.
 await writeFile(
   "dist/admin.html",
-  '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Rifzki Trust Admin</title><p><a href="https://sso.rifzki.my.id/status-admin">Continue with Rifzki ID</a></p></html>',
+  '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Trust Admin</title><p><a href="https://sso.rifzki.my.id/status-admin">Continue with Rifzki ID</a></p></html>',
 );
 console.log(
   "Built static status UI. No website probes, Radar calls or database writes were performed.",

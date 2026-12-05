@@ -25,6 +25,7 @@ import {
   EmptyContent,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Flag } from "./flag";
 import { useI18n, LANGUAGES } from "./i18n";
 import { SSO } from "./lib/api";
 export const LABELS: Record<string, string> = {
@@ -100,7 +101,7 @@ export function Shell({
           <a
             href={admin ? "https://status.rifzki.my.id/" : "#overview"}
             className="flex items-center gap-3"
-            aria-label="Rifzki Trust"
+            aria-label="Trust"
           >
             <img
               src={admin ? "/status-console/logo.svg" : "./logo.svg"}
@@ -110,10 +111,7 @@ export function Shell({
             />
             <div className="flex flex-col gap-0.5">
               <span className="text-lg font-semibold tracking-tight">
-                Rifzki <span className="text-muted-foreground">Trust</span>
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {t(admin ? "Administration" : "Service status")}
+                Trust
               </span>
             </div>
           </a>
@@ -124,12 +122,26 @@ export function Shell({
               items={LANGUAGES}
             >
               <SelectTrigger size="sm" aria-label={t("Change language")}>
-                <SelectValue />
+                <SelectValue>
+                  <span className="inline-flex items-center gap-2">
+                    <Flag
+                      country={
+                        LANGUAGES.find((l) => l.value === locale)!.country
+                      }
+                    />
+                    <span>
+                      {LANGUAGES.find((l) => l.value === locale)!.label}
+                    </span>
+                  </span>
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {LANGUAGES.map((l) => (
                   <SelectItem key={l.value} value={l.value}>
-                    {l.label}
+                    <span className="inline-flex items-center gap-2">
+                      <Flag country={l.country} />
+                      <span>{l.label}</span>
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -172,10 +184,6 @@ export function Shell({
           </a>
         </span>
         <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1">
-            <ShieldCheck className="size-3" />
-            {t("Verified monitoring")}
-          </span>
           <a
             href={
               admin ? "https://status.rifzki.my.id/" : SSO + "/status-admin"

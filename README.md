@@ -1,4 +1,4 @@
-# Rifzki Trust
+# Trust
 
 Public status: https://status.rifzki.my.id
 Administration: https://sso.rifzki.my.id/status-admin

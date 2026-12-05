@@ -1,5 +1,6 @@
 // Regional evidence expires against wall-clock time independently of service health.
 import { useEffect, useRef, useState } from "react";
+import { Flag } from "./flag";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/reui/badge";
@@ -68,7 +69,6 @@ export function NetworkContext() {
     <div ref={element}>
       <Panel
         title="Regional context"
-        description="Internet-wide observations, separate from your service status."
         action={
           <div className="flex gap-2">
             <Button
@@ -77,7 +77,7 @@ export function NetworkContext() {
               variant={region === "ID" ? "secondary" : "ghost"}
               onClick={() => setRegion("ID")}
             >
-              🇮🇩 ID
+              <Flag country="id" /> ID
             </Button>
             <Button
               type="button"
@@ -85,7 +85,7 @@ export function NetworkContext() {
               variant={region === "SG" ? "secondary" : "ghost"}
               onClick={() => setRegion("SG")}
             >
-              🇸🇬 SG
+              <Flag country="sg" /> SG
             </Button>
           </div>
         }
