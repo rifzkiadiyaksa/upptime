@@ -500,7 +500,7 @@ function Detail({
             {data.service.name}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {data.service.description || data.service.group}
+            {data.service.description || t(data.service.group)}
           </p>
         </div>
         <StateBadge state={current(data.service)} />
@@ -747,7 +747,13 @@ export function PublicApp() {
           {(data.monitor.status === "delayed" || unknown) && (
             <Alert variant="warning">
               <Clock3 />
-              <AlertTitle>{t("Monitoring updates are delayed")}</AlertTitle>
+              <AlertTitle>
+                {t(
+                  data.monitor.status === "delayed"
+                    ? "Monitoring updates are delayed"
+                    : "Some service status is unconfirmed",
+                )}
+              </AlertTitle>
               <AlertDescription>
                 {t(
                   "Unconfirmed services are not marked operational. This does not establish an outage.",
@@ -865,7 +871,7 @@ export function PublicApp() {
                 groups.map((group) => (
                   <Frame key={group} spacing="default" stacked>
                     <FrameHeader>
-                      <FrameTitle>{group}</FrameTitle>
+                      <FrameTitle>{t(group)}</FrameTitle>
                     </FrameHeader>
                     {visible
                       .filter((s) => s.group === group)

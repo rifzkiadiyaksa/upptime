@@ -119,7 +119,7 @@ export async function publicSnapshot() {
   const [all, active, maintenance, monitor, daily] = await Promise.all([
     services(),
     query<Row>(
-      "select * from rifzki_status.incidents where phase<>'resolved' order by started_at desc limit 100",
+      "select i.*,coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'phase',u.phase,'message',u.message,'at',u.created_at) order by u.created_at desc) from rifzki_status.updates u where u.incident_id=i.id),'[]') as updates from rifzki_status.incidents i where i.phase<>'resolved' order by i.started_at desc limit 100",
     ),
     maintenances(),
     pipeline(),
