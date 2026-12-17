@@ -1,11 +1,14 @@
 name: Uptime CI
 on:
   workflow_dispatch:
+  # Recovery watchdog only. Fresh cron-job.org collections skip all probes.
+  schedule:
+    - cron: '7,22,37,52 * * * *'
   repository_dispatch:
     types: [uptime]
   push:
     branches: [master]
-    paths: [".github/workflows/monitor.yml", "platform/monitor.mjs", "platform/probe.mjs", "platform/sso/lib/status/core.mjs", "platform/sso/lib/status/oidc.mjs"]
+    paths: [".github/workflows/monitor.yml", "platform/monitor.mjs", "platform/probe.mjs", "platform/scheduler.mjs", "platform/sso/lib/status/core.mjs", "platform/sso/lib/status/oidc.mjs"]
 permissions:
   contents: read
 concurrency:

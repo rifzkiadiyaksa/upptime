@@ -11,11 +11,12 @@ Rifzki service availability, incident timelines, scheduled maintenance and measu
 | --- | --- |
 | cron-job.org | Dispatch `monitor.yml` every five minutes |
 | GitHub Actions collector | Read the registry, probe each enabled service once per cycle, publish measurements |
+| GitHub scheduled watchdog | Every 15 minutes, collect only if the last successful collection is at least eight minutes old; skip probes when primary monitoring is fresh |
 | Existing Rifzki ID application | Authorize administrators, validate GitHub workload identity, store status data in its existing PostgreSQL database |
 | GitHub Pages | Serve the static ReUI public interface |
 | Existing Radar proxy | Visitor-driven regional context; separate from service availability |
 
-The collector uses short-lived GitHub OIDC identity. The cron dispatch still requires its existing GitHub Actions-scoped token. Keep that token valid. No credential belongs in the public frontend.
+The collector uses short-lived GitHub OIDC identity. The cron dispatch still requires its existing GitHub Actions-scoped token. Keep that token valid. If cron reports HTTP 401, regenerate its fine-grained token in GitHub (only this repository; Actions read/write), replace the Authorization header directly in cron-job.org, verify a successful test run, then re-enable the job. Do not re-enable a job with invalid credentials; repeated failures can disable it again. No credential belongs in the public frontend.
 
 ## Administration
 
@@ -37,7 +38,7 @@ npm run preview
 
 The development frontend proxies `/api/status` to the existing SSO application running locally on port 5186. Never copy production secrets into this repository. The canonical additive SSO extension is under `platform/sso`; the applied private-schema migration is under `supabase/migrations`. Deploy that extension into the existing SSO application, preserving its other production files and environment, before publishing the collector workflow.
 
-`site.yml` builds only on source changes or manual dispatch. It never probes services and is not triggered by a monitoring completion. `monitor.yml` has one external scheduler and does not commit to the repository. Legacy Upptime generators are retained for manual historical operations only. The old `.upptimerc.yml`, `frontend`, `history`, `graphs` and `api` directories are legacy records, not the new live configuration source.
+`site.yml` builds only on source changes or manual dispatch. It never probes services and is not triggered by a monitoring completion. `monitor.yml` uses cron-job.org as the primary five-minute scheduler, plus a GitHub recovery watchdog, and does not commit to the repository. The watchdog is best-effort, does not need the cron dispatch token, and shares the same serialized collector and idempotent five-minute sample keys. Native GitHub schedules can be delayed, so this backup does not replace the primary five-minute cadence. Legacy Upptime generators are retained for manual historical operations only. The old `.upptimerc.yml`, `frontend`, `history`, `graphs` and `api` directories are legacy records, not the new live configuration source.
 
 ## Limits and resilience
 

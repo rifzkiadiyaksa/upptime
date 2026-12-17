@@ -2,16 +2,22 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { parse } from "yaml";
-test("one external scheduler drives one serialized collector without legacy monitoring or source-write privileges", async () => {
+test("external primary and recovery watchdog share one serialized collector without legacy monitoring or source-write privileges", async () => {
   const workflow = parse(
     await readFile(".github/workflows/monitor.yml", "utf8"),
   );
   assert.equal(workflow.name, "Uptime CI");
-  assert.equal(workflow.on.schedule, undefined);
+  assert.deepEqual(workflow.on.schedule, [{ cron: "7,22,37,52 * * * *" }]);
   assert.equal(workflow.concurrency["cancel-in-progress"], false);
   assert.equal(workflow.jobs.monitor.permissions["id-token"], "write");
   assert.equal(workflow.permissions.contents, "read");
   assert.match(JSON.stringify(workflow), /node platform\/monitor.mjs/);
+  const collector = await readFile("platform/monitor.mjs", "utf8");
+  assert.ok(
+    collector.indexOf(
+      "scheduledCollectionNeeded(process.env.GITHUB_EVENT_NAME)",
+    ) < collector.indexOf("token = await retry(identity)"),
+  );
   assert.doesNotMatch(
     JSON.stringify(workflow),
     /uptime-monitor|GH_PAT|SECRETS_CONTEXT/,
