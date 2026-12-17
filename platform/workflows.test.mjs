@@ -7,7 +7,7 @@ test("external primary and recovery watchdog share one serialized collector with
     await readFile(".github/workflows/monitor.yml", "utf8"),
   );
   assert.equal(workflow.name, "Uptime CI");
-  assert.deepEqual(workflow.on.schedule, [{ cron: "7,22,37,52 * * * *" }]);
+  assert.deepEqual(workflow.on.schedule, [{ cron: "2-59/5 * * * *" }]);
   assert.equal(workflow.concurrency["cancel-in-progress"], false);
   assert.equal(workflow.jobs.monitor.permissions["id-token"], "write");
   assert.equal(workflow.permissions.contents, "read");

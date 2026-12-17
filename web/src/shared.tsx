@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Moon, Sun, ArrowUpRight, ShieldCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,6 +83,16 @@ export function Shell({
   admin?: boolean;
 }) {
   const { locale, setLocale, t } = useI18n();
+  const header = useRef<HTMLElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useEffect(() => {
+    if (!header.current) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setHeaderHeight(entry.target.getBoundingClientRect().height),
+    );
+    observer.observe(header.current);
+    return () => observer.disconnect();
+  }, []);
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("rifzki-theme") === "dark";
@@ -91,11 +107,24 @@ export function Shell({
     } catch {}
   }, [dark]);
   return (
-    <div className="min-h-svh bg-background text-foreground">
-      <a href="#main" className="sr-only focus:not-sr-only">
+    <div
+      className="min-h-svh bg-background text-foreground"
+      style={{ "--trust-header-height": headerHeight + "px" } as CSSProperties}
+    >
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
         {t("Skip to dashboard")}
       </a>
-      <header className="border-b bg-background lg:sticky lg:top-0 lg:z-40">
+      <header
+        ref={header}
+        className="border-b bg-background lg:sticky lg:top-0 lg:z-40"
+      >
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <a
             href={admin ? "https://status.rifzki.my.id/" : "#overview"}
@@ -168,6 +197,7 @@ export function Shell({
       </header>
       <main
         id="main"
+        tabIndex={-1}
         className="mx-auto flex min-w-0 max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8"
       >
         {children}

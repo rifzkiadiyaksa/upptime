@@ -1,5 +1,5 @@
 // Freshness and daily buckets intentionally use the real clock: stale measurements must never render as healthy.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   CheckCircle2,
@@ -53,6 +53,7 @@ import { useI18n, useDate } from "./i18n";
 import { get, downloadCsv } from "./lib/api";
 import type { Service, Snapshot, Incident, Maintenance, Day } from "./types";
 import { NetworkContext } from "./regional";
+import { collectionDelayed, latencyBuckets } from "./lib/status-model.mjs";
 function usable(s: Service) {
   return (
     s.enabled &&
@@ -85,15 +86,23 @@ export function Uptime({ service }: { service: Service }) {
         {days.map(({ date, value }, index) => {
           const state =
             !value ||
-            !(value.healthy + value.failed + value.planned + value.unknown)
+            !(
+              value.healthy +
+              value.failed +
+              value.degraded +
+              value.planned +
+              value.unknown
+            )
               ? "empty"
               : value.failed
                 ? "outage"
-                : value.unknown
-                  ? "unknown"
-                  : value.planned
-                    ? "maintenance"
-                    : "operational";
+                : value.degraded
+                  ? "degraded"
+                  : value.unknown
+                    ? "unknown"
+                    : value.planned
+                      ? "maintenance"
+                      : "operational";
           return (
             <button
               type="button"
@@ -147,33 +156,44 @@ export function Uptime({ service }: { service: Service }) {
         </span>
         <span>{t("Today")}</span>
       </div>
-      {tip && (
-        <p className="text-xs text-muted-foreground" role="status">
-          {tip}:{" "}
-          {service.daily?.find((d) => d.date === tip)
-            ? t("Recorded checks") +
-              " " +
-              Object.entries(service.daily.find((d) => d.date === tip)!)
-                .filter(([k]) =>
-                  ["healthy", "failed", "planned", "unknown"].includes(k),
-                )
-                .map(
-                  ([k, v]) =>
-                    t(
-                      {
-                        healthy: "Operational",
-                        failed: "Service disruption",
-                        planned: "Maintenance",
-                        unknown: "Unconfirmed",
-                      }[k]!,
-                    ) +
-                    " " +
-                    v,
-                )
-                .join(" / ")
-            : t("No measured history")}
-        </p>
-      )}
+      <p
+        className="min-h-4 truncate text-xs text-muted-foreground"
+        aria-live="off"
+      >
+        {tip && (
+          <>
+            {tip}:{" "}
+            {service.daily?.find((d) => d.date === tip)
+              ? t("Recorded checks") +
+                " " +
+                Object.entries(service.daily.find((d) => d.date === tip)!)
+                  .filter(([k]) =>
+                    [
+                      "healthy",
+                      "failed",
+                      "degraded",
+                      "planned",
+                      "unknown",
+                    ].includes(k),
+                  )
+                  .map(
+                    ([k, v]) =>
+                      t(
+                        {
+                          healthy: "Operational",
+                          failed: "Service disruption",
+                          planned: "Maintenance",
+                          unknown: "Unconfirmed",
+                        }[k]!,
+                      ) +
+                      " " +
+                      v,
+                  )
+                  .join(" / ")
+              : t("No measured history")}
+          </>
+        )}
+      </p>
     </div>
   );
 }
@@ -361,6 +381,12 @@ function PublicHistory({
   onOpen: (i: Incident) => void;
 }) {
   const { t } = useI18n();
+  const region = useRef<HTMLDivElement>(null);
+  const changePage = (next: number) => {
+    setPage(next);
+    region.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    region.current?.focus({ preventScroll: true });
+  };
   const [page, setPage] = useState(0),
     [result, setResult] = useState<{ items: Incident[]; total: number } | null>(
       null,
@@ -383,53 +409,55 @@ function PublicHistory({
     };
   }, [page, request]);
   return (
-    <Panel title="Incident history">
-      {error ? (
-        <ErrorState retry={() => setRequest(request + 1)} />
-      ) : !result ? (
-        <Loading />
-      ) : (
-        <>
-          <div className="flex flex-col gap-4">
-            {result.items.length ? (
-              result.items.map((i) => (
-                <IncidentCard
-                  key={i.id}
-                  incident={i}
-                  services={services}
-                  onOpen={onOpen}
-                />
-              ))
-            ) : (
-              <Empty message="No incidents in this period." />
-            )}
-          </div>
-          <div className="mt-5 flex items-center justify-between gap-3 border-t pt-4">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!page}
-              onClick={() => setPage(page - 1)}
-            >
-              {t("Previous")}
-            </Button>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {page + 1} / {Math.max(1, Math.ceil(result.total / 10))}
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={(page + 1) * 10 >= result.total}
-              onClick={() => setPage(page + 1)}
-            >
-              {t("Next")}
-            </Button>
-          </div>
-        </>
-      )}
-    </Panel>
+    <div ref={region} tabIndex={-1} className="scroll-mt-36 outline-none">
+      <Panel title="Incident history">
+        {error ? (
+          <ErrorState retry={() => setRequest(request + 1)} />
+        ) : !result ? (
+          <Loading />
+        ) : (
+          <>
+            <div className="flex flex-col gap-4">
+              {result.items.length ? (
+                result.items.map((i) => (
+                  <IncidentCard
+                    key={i.id}
+                    incident={i}
+                    services={services}
+                    onOpen={onOpen}
+                  />
+                ))
+              ) : (
+                <Empty message="No incidents in this period." />
+              )}
+            </div>
+            <div className="mt-5 flex items-center justify-between gap-3 border-t pt-4">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!page}
+                onClick={() => changePage(page - 1)}
+              >
+                {t("Previous")}
+              </Button>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {page + 1} / {Math.max(1, Math.ceil(result.total / 10))}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={(page + 1) * 10 >= result.total}
+                onClick={() => changePage(page + 1)}
+              >
+                {t("Next")}
+              </Button>
+            </div>
+          </>
+        )}
+      </Panel>
+    </div>
   );
 }
 function Detail({
@@ -478,10 +506,8 @@ function Detail({
   }, [id, retry]);
   if (error) return <ErrorState retry={() => setRetry(retry + 1)} />;
   if (!data) return <Loading />;
-  const values = data.checks.filter(
-      (c) => c.ms !== null && c.result === "operational",
-    ),
-    max = Math.max(...values.map((v) => v.ms!), 1);
+  const buckets = latencyBuckets(data.checks, Date.now());
+  const max = Math.max(...buckets.map((v) => v.ms ?? 0), 1);
   return (
     <div className="flex flex-col gap-6">
       <a
@@ -516,8 +542,12 @@ function Detail({
             onClick={() =>
               downloadCsv(
                 data.service.slug + "-checks",
-                ["UTC", "Response ms", "Result"],
-                data.checks.map((c) => [c.at, c.ms, c.result]),
+                ["UTC", t("Response time") + " (ms)", t("Status")],
+                data.checks.map((c) => [
+                  c.at,
+                  c.ms,
+                  t(LABELS[c.result] || c.result),
+                ]),
               )
             }
           >
@@ -533,11 +563,16 @@ function Detail({
             aria-label={t("24-hour response time")}
           >
             {data.checks.length ? (
-              data.checks.map((c, i) => (
+              buckets.map((c, i) => (
                 <div
                   key={c.at + i}
                   title={
-                    date(c.at) +
+                    new Intl.DateTimeFormat(undefined, {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                      timeZone: "UTC",
+                    }).format(new Date(c.at)) +
+                    " UTC" +
                     " / " +
                     (c.ms === null ? t("Unconfirmed") : c.ms + " ms")
                   }
@@ -561,6 +596,9 @@ function Detail({
             <span>{t("24 hours")}</span>
             <span>{t("Now")}</span>
           </div>
+          <p className="text-xs text-muted-foreground">
+            {t("30-minute averages · UTC")}
+          </p>
           <p className="text-xs text-muted-foreground">
             {t(
               "Gaps are not interpolated. Planned maintenance is excluded from sample availability.",
@@ -589,7 +627,7 @@ function Detail({
   );
 }
 export function PublicApp() {
-  const { t } = useI18n(),
+  const { t, locale } = useI18n(),
     date = useDate();
   const [data, setData] = useState<Snapshot | null>(null),
     [error, setError] = useState(false),
@@ -665,16 +703,20 @@ export function PublicApp() {
     outage = enabled.some((s) => current(s) === "outage"),
     degraded = enabled.some((s) => current(s) === "degraded"),
     maintaining = enabled.some((s) => current(s) === "maintenance");
-  const overall = outage
-    ? "outage"
-    : unknown
-      ? "unknown"
-      : degraded
-        ? "degraded"
-        : maintaining
-          ? "maintenance"
-          : "operational";
+  const delayed = data ? collectionDelayed(data, Date.now()) : false;
+  const overall = !enabled.length
+    ? "empty"
+    : outage
+      ? "outage"
+      : unknown
+        ? "unknown"
+        : degraded
+          ? "degraded"
+          : maintaining
+            ? "maintenance"
+            : "operational";
   const titles: Record<string, string> = {
+    empty: "No public services listed",
     operational: "All services operational",
     outage: "Some services are disrupted",
     degraded: "Some services are degraded",
@@ -713,8 +755,9 @@ export function PublicApp() {
         onValueChange={(value) => {
           location.hash = String(value);
         }}
+        className="bg-background lg:sticky lg:top-[var(--trust-header-height)] lg:z-30"
       >
-        <div className="min-w-0 overflow-x-auto">
+        <div className="min-w-0 overflow-x-auto py-2">
           <TabsList variant="line">
             <TabsTrigger value="overview">{t("Status")}</TabsTrigger>
             <TabsTrigger value="services">{t("Services")}</TabsTrigger>
@@ -723,11 +766,85 @@ export function PublicApp() {
           </TabsList>
         </div>
       </Tabs>
-      {error && (
+      {error && !data && (
         <ErrorState
           retry={load}
           message="Fresh status could not be loaded. Previously verified data may be shown."
         />
+      )}
+      {data && (
+        <Alert
+          variant={
+            error || delayed || overall === "unknown" || overall === "degraded"
+              ? "warning"
+              : overall === "outage"
+                ? "destructive"
+                : overall === "operational"
+                  ? "success"
+                  : "info"
+          }
+          role="status"
+        >
+          {error || delayed ? (
+            <Clock3 />
+          ) : overall === "operational" ? (
+            <CheckCircle2 />
+          ) : (
+            <TriangleAlert />
+          )}
+          <AlertTitle>
+            {t(
+              error
+                ? "Live updates could not be loaded"
+                : delayed
+                  ? "Live status temporarily unavailable"
+                  : titles[overall],
+            )}
+          </AlertTitle>
+          <AlertDescription>
+            {error || delayed ? (
+              <>
+                <p>
+                  {t(
+                    "Current availability cannot be confirmed. Last recorded checks remain available below.",
+                  )}
+                </p>
+                <p>
+                  {t("Last successful check")}:{" "}
+                  {date(data.monitor.lastRun?.completed_at, true)}
+                  {data.monitor.lastRun?.completed_at &&
+                    " · " +
+                      new Intl.RelativeTimeFormat(locale, {
+                        numeric: "auto",
+                      }).format(
+                        Math.round(
+                          (Date.parse(data.monitor.lastRun.completed_at) -
+                            Date.now()) /
+                            60000,
+                        ),
+                        "minute",
+                      )}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3"
+                  disabled={loading}
+                  onClick={load}
+                >
+                  <RefreshCw />
+                  {t("Refresh status")}
+                </Button>
+              </>
+            ) : enabled.length ? (
+              <>
+                {enabled.filter((s) => current(s) === "operational").length} /{" "}
+                {enabled.length} {t("services verified operational")}
+              </>
+            ) : null}
+          </AlertDescription>
+        </Alert>
       )}
       {!data ? (
         !error && <Loading />
@@ -735,46 +852,8 @@ export function PublicApp() {
         <Detail id={hash.slice(8)} services={services} onOpen={setSelected} />
       ) : (
         <>
-          {(data.monitor.status === "delayed" || unknown) && (
-            <Alert variant="warning">
-              <Clock3 />
-              <AlertTitle>
-                {t(
-                  data.monitor.status === "delayed"
-                    ? "Monitoring updates are delayed"
-                    : "Some service status is unconfirmed",
-                )}
-              </AlertTitle>
-              <AlertDescription>
-                {t(
-                  "Unconfirmed services are not marked operational. This does not establish an outage.",
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
           {view === "overview" && (
             <>
-              <Alert
-                variant={
-                  overall === "operational"
-                    ? "success"
-                    : overall === "outage"
-                      ? "destructive"
-                      : "warning"
-                }
-                role="status"
-              >
-                {overall === "operational" ? (
-                  <CheckCircle2 />
-                ) : (
-                  <TriangleAlert />
-                )}
-                <AlertTitle>{t(titles[overall])}</AlertTitle>
-                <AlertDescription>
-                  {enabled.filter((s) => current(s) === "operational").length} /{" "}
-                  {enabled.length} {t("services verified operational")}
-                </AlertDescription>
-              </Alert>
               <div className="grid min-w-0 grid-cols-2 gap-4 xl:grid-cols-4">
                 {[
                   {
@@ -845,16 +924,22 @@ export function PublicApp() {
               {!visible.length ? (
                 <Panel title="Services">
                   <Empty
-                    message="No services match your search."
+                    message={
+                      query
+                        ? "No services match your search."
+                        : "No public services listed"
+                    }
                     action={
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setQuery("")}
-                      >
-                        {t("Clear search")}
-                      </Button>
+                      query ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setQuery("")}
+                        >
+                          {t("Clear search")}
+                        </Button>
+                      ) : undefined
                     }
                   />
                 </Panel>
@@ -886,7 +971,12 @@ export function PublicApp() {
                               <span>
                                 {usable(service) && service.responseMs !== null
                                   ? service.responseMs + " ms"
-                                  : t("No fresh response measurement")}
+                                  : service.responseMs !== null
+                                    ? t("Last measured") +
+                                      ": " +
+                                      service.responseMs +
+                                      " ms"
+                                    : t("No fresh response measurement")}
                               </span>
                               <span>
                                 {t("Last checked")} {date(service.checkedAt)}
