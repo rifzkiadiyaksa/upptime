@@ -1,9 +1,6 @@
 name: Uptime CI
 on:
   workflow_dispatch:
-  # Recovery watchdog only. Fresh cron-job.org collections skip all probes.
-  schedule:
-    - cron: "2-59/5 * * * *"
   repository_dispatch:
     types: [uptime]
   push:
@@ -13,7 +10,6 @@ on:
         ".github/workflows/monitor.yml",
         "platform/monitor.mjs",
         "platform/probe.mjs",
-        "platform/scheduler.mjs",
         "platform/sso/lib/status/core.mjs",
         "platform/sso/lib/status/oidc.mjs",
       ]

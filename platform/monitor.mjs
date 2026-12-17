@@ -1,16 +1,5 @@
 import { probe } from "./probe.mjs";
 import { AUDIENCE } from "./sso/lib/status/oidc.mjs";
-import { scheduledCollectionNeeded } from "./scheduler.mjs";
-if (!(await scheduledCollectionNeeded(process.env.GITHUB_EVENT_NAME))) {
-  console.log(
-    JSON.stringify({
-      event: "monitor_watchdog",
-      action: "skipped",
-      reason: "primary_collection_fresh",
-    }),
-  );
-  process.exit(0);
-}
 const origin = "https://sso.rifzki.my.id";
 async function retry(operation) {
   let last;
