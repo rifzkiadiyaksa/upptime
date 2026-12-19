@@ -13,10 +13,6 @@ const translations = new Map(
 export const LANGUAGES = [
   { value: "en-US", label: "English (US)", country: "us" },
   { value: "id-ID", label: "Bahasa Indonesia", country: "id" },
-  { value: "zh-CN", label: "中文", country: "cn" },
-  { value: "ko-KR", label: "한국어", country: "kr" },
-  { value: "th-TH", label: "ไทย", country: "th" },
-  { value: "ar-SA", label: "العربية", country: "sa" },
 ];
 const I18n = createContext({
   locale: "en-US",
@@ -27,7 +23,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState("en-US");
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.documentElement.dir = locale === "ar-SA" ? "rtl" : "ltr";
+    document.documentElement.dir = "ltr";
   }, [locale]);
   const t = (value: string) => {
     const index = LANGUAGES.findIndex((l) => l.value === locale);

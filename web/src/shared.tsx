@@ -5,15 +5,9 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Moon, Sun, ArrowUpRight, ShieldCheck, RefreshCw } from "lucide-react";
+import { ArrowUpRight, ShieldCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
+
 import {
   Frame,
   FramePanel,
@@ -31,8 +25,8 @@ import {
   EmptyContent,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flag } from "./flag";
-import { useI18n, LANGUAGES } from "./i18n";
+import {Preferences} from "./preferences";
+import { useI18n } from "./i18n";
 export const LABELS: Record<string, string> = {
   operational: "Operational",
   degraded: "Degraded",
@@ -82,7 +76,7 @@ export function Shell({
   children: ReactNode;
   admin?: boolean;
 }) {
-  const { locale, setLocale, t } = useI18n();
+  const { setLocale, t } = useI18n();
   const header = useRef<HTMLElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   useEffect(() => {
@@ -93,19 +87,7 @@ export function Shell({
     observer.observe(header.current);
     return () => observer.disconnect();
   }, []);
-  const [dark, setDark] = useState(() => {
-    try {
-      return localStorage.getItem("rifzki-theme") === "dark";
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    try {
-      localStorage.setItem("rifzki-theme", dark ? "dark" : "light");
-    } catch {}
-  }, [dark]);
+
   return (
     <div
       className="min-h-svh bg-background text-foreground"
@@ -144,45 +126,7 @@ export function Shell({
             </div>
           </a>
           <div className="flex items-center gap-2">
-            <Select
-              value={locale}
-              onValueChange={(value) => setLocale(String(value))}
-              items={LANGUAGES}
-            >
-              <SelectTrigger size="sm" aria-label={t("Change language")}>
-                <SelectValue>
-                  <span className="inline-flex items-center gap-2">
-                    <Flag
-                      country={
-                        LANGUAGES.find((l) => l.value === locale)!.country
-                      }
-                    />
-                    <span>
-                      {LANGUAGES.find((l) => l.value === locale)!.label}
-                    </span>
-                  </span>
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {LANGUAGES.map((l) => (
-                  <SelectItem key={l.value} value={l.value}>
-                    <span className="inline-flex items-center gap-2">
-                      <Flag country={l.country} />
-                      <span>{l.label}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label={t("Toggle theme")}
-              onClick={() => setDark(!dark)}
-            >
-              {dark ? <Sun /> : <Moon />}
-            </Button>
+            <Preferences initial="en" legacy="rifzki-theme" onLang={lang=>setLocale(lang==="en"?"en-US":"id-ID")}/>
             {admin && (
               <a
                 href="https://status.rifzki.my.id/"
