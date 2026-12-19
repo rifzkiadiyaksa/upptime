@@ -960,4 +960,8 @@ export const platformRows: string[][] = [
     "ค่าเฉลี่ย 30 นาที · UTC",
     "متوسطات 30 دقيقة · UTC",
   ],
+["Hosting & Network", "Hosting & Jaringan", "托管与网络", "호스팅 및 네트워크", "โฮสติ้งและเครือข่าย", "الاستضافة والشبكات"],
+["Communication & Email", "Komunikasi & Email", "通信与电子邮件", "커뮤니케이션 및 이메일", "การสื่อสารและอีเมล", "التواصل والبريد الإلكتروني"],
+["Games", "Permainan", "游戏", "게임", "เกม", "الألعاب"],
+["Monitoring & Diagnostics", "Monitoring & Diagnostik", "监控与诊断", "모니터링 및 진단", "การตรวจสอบและการวินิจฉัย", "المراقبة والتشخيص"],
 ];
