@@ -159,3 +159,7 @@
     height: 20px;
   }
 }
+
+.uptime-cell.degraded {
+  background: var(--warning);
+}

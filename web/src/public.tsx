@@ -53,7 +53,14 @@ import { useI18n, useDate } from "./i18n";
 import { get, downloadCsv } from "./lib/api";
 import type { Service, Snapshot, Incident, Maintenance, Day } from "./types";
 import { NetworkContext } from "./regional";
-import { collectionDelayed, latencyBuckets } from "./lib/status-model.mjs";
+import { collectionDelayed } from "./lib/status-model.mjs";
+import {
+  HistoryProvider,
+  HistoryControls,
+  Uptime,
+  useHistoryRange,
+  RANGE_LABELS,
+} from "./history";
 function usable(s: Service) {
   return (
     s.enabled &&
@@ -64,138 +71,6 @@ function usable(s: Service) {
 }
 function current(s: Service) {
   return !s.enabled ? "paused" : usable(s) ? s.status : "unknown";
-}
-function availability(days: Day[] = []) {
-  const healthy = days.reduce((n, d) => n + d.healthy, 0),
-    failed = days.reduce((n, d) => n + d.failed + d.degraded, 0);
-  return healthy + failed ? (100 * healthy) / (healthy + failed) : null;
-}
-export function Uptime({ service }: { service: Service }) {
-  const { t, locale } = useI18n();
-  const [tip, setTip] = useState<string | null>(null),
-    [focused, setFocused] = useState(89);
-  const days = Array.from({ length: 90 }, (_, i) => {
-    const date = new Date(Date.now() - (89 - i) * 86400000)
-      .toISOString()
-      .slice(0, 10);
-    return { date, value: service.daily?.find((d) => d.date === date) };
-  });
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex gap-0.5" aria-label={t("90-day availability")}>
-        {days.map(({ date, value }, index) => {
-          const state =
-            !value ||
-            !(
-              value.healthy +
-              value.failed +
-              value.degraded +
-              value.planned +
-              value.unknown
-            )
-              ? "empty"
-              : value.failed
-                ? "outage"
-                : value.degraded
-                  ? "degraded"
-                  : value.unknown
-                    ? "unknown"
-                    : value.planned
-                      ? "maintenance"
-                      : "operational";
-          return (
-            <button
-              type="button"
-              key={date}
-              tabIndex={index === focused ? 0 : -1}
-              onKeyDown={(event) => {
-                if (
-                  !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
-                    event.key,
-                  )
-                )
-                  return;
-                event.preventDefault();
-                const step =
-                    (event.key === "ArrowRight" ? 1 : -1) *
-                    (locale === "ar-SA" ? -1 : 1),
-                  next =
-                    event.key === "Home"
-                      ? 0
-                      : event.key === "End"
-                        ? 89
-                        : Math.max(0, Math.min(89, index + step));
-                setFocused(next);
-                (
-                  event.currentTarget.parentElement?.children[
-                    next
-                  ] as HTMLElement
-                )?.focus();
-              }}
-              className={"uptime-cell " + state}
-              aria-label={date + " — " + t(LABELS[state] || "No data")}
-              onClick={() => setTip(date)}
-              onFocus={() => setTip(date)}
-              onBlur={() => setTip(null)}
-              onMouseEnter={() => setTip(date)}
-              onMouseLeave={() => setTip(null)}
-            />
-          );
-        })}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>{t("90 days ago")}</span>
-        <span className="tabular-nums">
-          {availability(service.daily) === null
-            ? t("No measured history")
-            : new Intl.NumberFormat(locale, {
-                maximumFractionDigits: 2,
-              }).format(availability(service.daily)!) +
-              "% " +
-              t("sample availability")}
-        </span>
-        <span>{t("Today")}</span>
-      </div>
-      <p
-        className="min-h-4 truncate text-xs text-muted-foreground"
-        aria-live="off"
-      >
-        {tip && (
-          <>
-            {tip}:{" "}
-            {service.daily?.find((d) => d.date === tip)
-              ? t("Recorded checks") +
-                " " +
-                Object.entries(service.daily.find((d) => d.date === tip)!)
-                  .filter(([k]) =>
-                    [
-                      "healthy",
-                      "failed",
-                      "degraded",
-                      "planned",
-                      "unknown",
-                    ].includes(k),
-                  )
-                  .map(
-                    ([k, v]) =>
-                      t(
-                        {
-                          healthy: "Operational",
-                          failed: "Service disruption",
-                          planned: "Maintenance",
-                          unknown: "Unconfirmed",
-                        }[k]!,
-                      ) +
-                      " " +
-                      v,
-                  )
-                  .join(" / ")
-              : t("No measured history")}
-          </>
-        )}
-      </p>
-    </div>
-  );
 }
 export function IncidentCard({
   incident,
@@ -471,6 +346,7 @@ function Detail({
 }) {
   const { t } = useI18n(),
     date = useDate();
+  const history = useHistoryRange();
   const [data, setData] = useState<{
       service: Service;
       checks: { at: string; ms: number | null; result: string }[];
@@ -506,7 +382,12 @@ function Detail({
   }, [id, retry]);
   if (error) return <ErrorState retry={() => setRetry(retry + 1)} />;
   if (!data) return <Loading />;
-  const buckets = latencyBuckets(data.checks, Date.now());
+  const buckets = (
+    history.data?.services.find((s) => s.id === id)?.buckets || []
+  ).map((b) => ({
+    ...b,
+    ms: b.responseCount ? Math.round(b.responseSum / b.responseCount) : null,
+  }));
   const max = Math.max(...buckets.map((v) => v.ms ?? 0), 1);
   return (
     <div className="flex flex-col gap-6">
@@ -539,14 +420,27 @@ function Detail({
             type="button"
             variant="outline"
             size="sm"
+            disabled={!history.data || history.error}
             onClick={() =>
               downloadCsv(
                 data.service.slug + "-checks",
-                ["UTC", t("Response time") + " (ms)", t("Status")],
-                data.checks.map((c) => [
+                [
+                  "UTC",
+                  t("Average response time") + " (ms)",
+                  t("Recorded checks"),
+                  t("Operational"),
+                  t("Service disruption"),
+                  t("Unconfirmed"),
+                  t("Maintenance"),
+                ],
+                buckets.map((c) => [
                   c.at,
                   c.ms,
-                  t(LABELS[c.result] || c.result),
+                  c.healthy + c.failed + c.degraded + c.unknown + c.planned,
+                  c.healthy,
+                  c.failed + c.degraded,
+                  c.unknown,
+                  c.planned,
                 ]),
               )
             }
@@ -560,9 +454,11 @@ function Detail({
           <div
             className="flex h-40 items-end gap-0.5 overflow-hidden"
             role="img"
-            aria-label={t("24-hour response time")}
+            aria-label={
+              t("Response time") + " · " + t(RANGE_LABELS[history.range])
+            }
           >
-            {data.checks.length ? (
+            {buckets.some((b) => b.ms !== null) ? (
               buckets.map((c, i) => (
                 <div
                   key={c.at + i}
@@ -593,11 +489,15 @@ function Detail({
             )}
           </div>
           <div className="flex justify-between text-xs text-muted-foreground">
-            <span>{t("24 hours")}</span>
+            <span>{t(RANGE_LABELS[history.range])}</span>
             <span>{t("Now")}</span>
           </div>
           <p className="text-xs text-muted-foreground">
-            {t("30-minute averages · UTC")}
+            {t(
+              history.range === "24h"
+                ? "Hourly averages · UTC"
+                : "Daily averages · UTC",
+            )}
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
@@ -627,6 +527,13 @@ function Detail({
   );
 }
 export function PublicApp() {
+  return (
+    <HistoryProvider>
+      <PublicDashboard />
+    </HistoryProvider>
+  );
+}
+function PublicDashboard() {
   const { t, locale } = useI18n(),
     date = useDate();
   const [data, setData] = useState<Snapshot | null>(null),
@@ -766,6 +673,7 @@ export function PublicApp() {
           </TabsList>
         </div>
       </Tabs>
+      {(view === "overview" || view === "services") && <HistoryControls />}
       {error && !data && (
         <ErrorState
           retry={load}
