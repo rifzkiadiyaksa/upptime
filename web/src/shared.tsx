@@ -147,8 +147,8 @@ export function Shell({
         {children}
       </main>
       <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t px-4 py-6 text-xs text-muted-foreground sm:px-6">
-        <span>
-          {t("Runs on the infrastructure of")}{" "}
+        <span lang="en" translate="no">
+          Runs on the infrastructure of{" "}
           <a
             className="font-medium text-foreground"
             href="https://rifzki.my.id"
