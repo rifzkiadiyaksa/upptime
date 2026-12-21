@@ -190,6 +190,12 @@
   .trust-desktop-shell > main > :not(.trust-workspace) {
     flex-shrink: 0;
   }
+  /* The fixed workspace already keeps navigation visible. A sticky header offset
+     inside its main scrollport would push these tabs over the status notice. */
+  .trust-desktop-shell > main > [data-slot="tabs"] {
+    position: static;
+    top: auto;
+  }
   .trust-desktop-shell > footer {
     padding-top: 12px;
     padding-bottom: 12px;
