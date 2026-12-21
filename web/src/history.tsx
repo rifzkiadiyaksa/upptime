@@ -5,18 +5,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "./i18n";
 import { get } from "./lib/api";
-export type HistoryRange = "30d" | "60d" | "90d";
+export type HistoryRange = "90d";
 export type HistoryBucket = {
   at: string;
   healthy: number;
@@ -36,27 +29,23 @@ type History = {
   services: { id: string; buckets: HistoryBucket[] }[];
 };
 export const RANGE_LABELS = {
-  "30d": "30 days",
-  "60d": "60 days",
   "90d": "90 days",
 };
 const Context = createContext<{
   range: HistoryRange;
-  setRange: (r: HistoryRange) => void;
   data: History | null;
   error: boolean;
   reload: () => void;
 }>({
-  range: "30d",
-  setRange: () => {},
+  range: "90d",
   data: null,
   error: false,
   reload: () => {},
 });
 export const useHistoryRange = () => useContext(Context);
 export function HistoryProvider({ children }: { children: ReactNode }) {
-  const [range, setRange] = useState<HistoryRange>("30d"),
-    [data, setData] = useState<History | null>(null),
+  const range: HistoryRange = "90d";
+  const [data, setData] = useState<History | null>(null),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -90,7 +79,6 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     <Context.Provider
       value={{
         range,
-        setRange,
         data: data?.range === range ? data : null,
         error,
         reload: () => setRetry((n) => n + 1),
@@ -100,70 +88,17 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     </Context.Provider>
   );
 }
-export function HistoryControls() {
-  const { t, locale } = useI18n(),
-    { range, setRange, data, error, reload } = useHistoryRange();
-  const options = (
-    Object.entries(RANGE_LABELS) as [HistoryRange, string][]
-  ).map(([value, label]) => ({ value, label: t(label) }));
-  const date = (at: string) =>
-    new Intl.DateTimeFormat(locale, {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(at));
+export function HistoryNotice() {
+  const { t } = useI18n(),
+    { error, reload } = useHistoryRange();
+  if (!error) return null;
   return (
-    <section
-      aria-label={t("Availability period")}
-      className="flex min-w-0 flex-col gap-2 border-b pb-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <span id="availability-period-label" className="text-sm font-medium">
-            {t("Availability period")}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {data
-              ? date(data.from) + " – " + date(data.to) + " UTC"
-              : t("Applies to all services")}
-          </span>
-        </div>
-        <Select
-          items={options}
-          value={range}
-          onValueChange={(v) => {
-            if (v && v in RANGE_LABELS) setRange(v as HistoryRange);
-          }}
-        >
-          <SelectTrigger aria-labelledby="availability-period-label">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t(
-          "Daily history · checks every 5 minutes",
-        )}
-      </p>
-      {error && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-2 text-sm"
-        >
-          <span>{t("Availability history could not be loaded.")}</span>
-          <Button type="button" size="sm" variant="outline" onClick={reload}>
-            {t("Retry")}
-          </Button>
-        </div>
-      )}
-    </section>
+    <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
+      <span>{t("Availability history could not be loaded.")}</span>
+      <Button type="button" size="sm" variant="outline" onClick={reload}>
+        {t("Retry")}
+      </Button>
+    </div>
   );
 }
 export function Uptime({ service }: { service: { id: string; name: string } }) {
@@ -218,7 +153,7 @@ export function Uptime({ service }: { service: { id: string; name: string } }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div
-        className="flex gap-0.5"
+        className="flex gap-px sm:gap-0.5"
         role="group"
         aria-label={service.name + " · " + t(RANGE_LABELS[range])}
       >
@@ -287,7 +222,7 @@ export function Uptime({ service }: { service: { id: string; name: string } }) {
         })}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>{date(data.from)}</span>
+        <span>{t("90 days")}</span>
         <span className="tabular-nums">
           {availability === null
             ? t("No measured history")
@@ -295,8 +230,7 @@ export function Uptime({ service }: { service: { id: string; name: string } }) {
                 maximumFractionDigits: 2,
               }).format(availability) +
               "% " +
-              t("sample availability")}{" "}
-          · {count} {t("Recorded checks")}
+              t("sample availability")}
         </span>
         <span>{t("Now")}</span>
       </div>
@@ -304,7 +238,9 @@ export function Uptime({ service }: { service: { id: string; name: string } }) {
         className="min-h-4 truncate text-xs text-muted-foreground"
         aria-live="off"
       >
-        {tip !== null && buckets[tip] ? describe(buckets[tip]) : ""}
+        {tip !== null && buckets[tip]
+          ? describe(buckets[tip])
+          : count + " " + t("Recorded checks") + " · UTC"}
       </p>
     </div>
   );

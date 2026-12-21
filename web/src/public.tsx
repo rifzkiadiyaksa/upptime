@@ -56,7 +56,7 @@ import { NetworkContext } from "./regional";
 import { collectionDelayed } from "./lib/status-model.mjs";
 import {
   HistoryProvider,
-  HistoryControls,
+  HistoryNotice,
   Uptime,
   useHistoryRange,
   RANGE_LABELS,
@@ -493,9 +493,7 @@ function Detail({
             <span>{t("Now")}</span>
           </div>
           <p className="text-xs text-muted-foreground">
-            {t(
-              "Daily averages · UTC",
-            )}
+            {t("Daily averages · UTC")}
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
@@ -671,7 +669,7 @@ function PublicDashboard() {
           </TabsList>
         </div>
       </Tabs>
-      {(view === "overview" || view === "services") && <HistoryControls />}
+      {(view === "overview" || view === "services") && <HistoryNotice />}
       {error && !data && (
         <ErrorState
           retry={load}
