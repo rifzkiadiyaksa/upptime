@@ -1,3 +1,4 @@
+import { LocalizedDialogContent as DialogContent } from "./localized-dialog";
 // Freshness and daily buckets intentionally use the real clock: stale measurements must never render as healthy.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -26,7 +27,6 @@ import {
 } from "@/components/reui/frame";
 import {
   Dialog,
-  DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
@@ -82,7 +82,7 @@ export function IncidentCard({
   services: Service[];
   onOpen: (i: Incident) => void;
 }) {
-  const { t } = useI18n(),
+  const { t, content } = useI18n(),
     date = useDate();
   return (
     <div className="flex flex-col gap-3 border-b py-4 last:border-b-0 first:pt-0 last:pb-0">
@@ -108,19 +108,23 @@ export function IncidentCard({
         className="text-start text-sm font-semibold hover:underline"
         onClick={() => onOpen(incident)}
       >
-        {incident.title.replace(
-          / is (down|unavailable)$/,
-          (_, state) => " " + t("is " + state),
-        )}
+        {content(incident, "title")}
       </button>
       <p className="text-xs text-muted-foreground">
         {incident.serviceIds
-          .map((id) => services.find((s) => s.id === id)?.name)
+          .map((id) =>
+            content(
+              services.find((s) => s.id === id),
+              "name",
+            ),
+          )
           .filter(Boolean)
           .join(", ") || t("General information")}
       </p>
       <p className="line-clamp-2 text-sm text-muted-foreground">
-        {t(incident.updates?.[0]?.message || incident.description)}
+        {incident.updates?.length
+          ? content(incident.updates[0], "message")
+          : content(incident, "description")}
       </p>
     </div>
   );
@@ -134,7 +138,7 @@ function IncidentDetail({
   close: () => void;
   services: Service[];
 }) {
-  const { t } = useI18n(),
+  const { t, content } = useI18n(),
     date = useDate();
   return (
     <Dialog
@@ -145,15 +149,15 @@ function IncidentDetail({
     >
       <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>
-            {incident?.title.replace(
-              / is (down|unavailable)$/,
-              (_, state) => " " + t("is " + state),
-            )}
-          </DialogTitle>
+          <DialogTitle>{content(incident, "title")}</DialogTitle>
           <DialogDescription>
             {incident?.serviceIds
-              .map((id) => services.find((s) => s.id === id)?.name)
+              .map((id) =>
+                content(
+                  services.find((s) => s.id === id),
+                  "name",
+                ),
+              )
               .filter(Boolean)
               .join(", ")}
           </DialogDescription>
@@ -167,7 +171,7 @@ function IncidentDetail({
               </span>
             </div>
             <p className="whitespace-pre-wrap text-sm">
-              {t(incident.description)}
+              {content(incident, "description")}
             </p>
             <Timeline value={0}>
               {(incident.updates?.length
@@ -176,7 +180,7 @@ function IncidentDetail({
                     {
                       id: "initial",
                       phase: incident.phase,
-                      message: incident.description,
+                      message: content(incident, "description"),
                       at: incident.startedAt,
                     },
                   ]
@@ -192,7 +196,7 @@ function IncidentDetail({
                   <TimelineSeparator />
                   <TimelineContent>
                     <p className="whitespace-pre-wrap text-sm">
-                      {t(u.message)}
+                      {content(u, "message")}
                     </p>
                   </TimelineContent>
                 </TimelineItem>
@@ -202,7 +206,7 @@ function IncidentDetail({
               <div className="flex flex-col gap-2 border-t pt-4">
                 <h3 className="text-sm font-semibold">{t("Root cause")}</h3>
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                  {incident.rootCause}
+                  {content(incident, "rootCause")}
                 </p>
               </div>
             )}
@@ -219,7 +223,7 @@ function MaintenanceList({
   items: Maintenance[];
   services: Service[];
 }) {
-  const { t } = useI18n(),
+  const { t, content } = useI18n(),
     date = useDate();
   return items.length ? (
     <div className="flex flex-col gap-4">
@@ -229,16 +233,23 @@ function MaintenanceList({
           className="flex flex-col gap-2 border-b pb-4 last:border-b-0 last:pb-0"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">{m.title}</h3>
+            <h3 className="text-sm font-semibold">{content(m, "title")}</h3>
             <StateBadge state={m.phase} />
           </div>
-          <p className="text-sm text-muted-foreground">{m.description}</p>
+          <p className="text-sm text-muted-foreground">
+            {content(m, "description")}
+          </p>
           <p className="text-xs text-muted-foreground">
             {date(m.startsAt, true)} — {date(m.endsAt, true)}
           </p>
           <p className="text-xs text-muted-foreground">
             {m.serviceIds
-              .map((id) => services.find((s) => s.id === id)?.name)
+              .map((id) =>
+                content(
+                  services.find((s) => s.id === id),
+                  "name",
+                ),
+              )
               .filter(Boolean)
               .join(", ")}
           </p>
@@ -256,7 +267,7 @@ function PublicHistory({
   services: Service[];
   onOpen: (i: Incident) => void;
 }) {
-  const { t } = useI18n();
+  const { t, content } = useI18n();
   const region = useRef<HTMLDivElement>(null);
   const changePage = (next: number) => {
     setPage(next);
@@ -345,7 +356,7 @@ function Detail({
   services: Service[];
   onOpen: (i: Incident) => void;
 }) {
-  const { t } = useI18n(),
+  const { t, content } = useI18n(),
     date = useDate();
   const history = useHistoryRange();
   const [data, setData] = useState<{
@@ -402,10 +413,11 @@ function Detail({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {data.service.name}
+            {content(data.service, "name")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {data.service.description || t(data.service.group)}
+            {content(data.service, "description") ||
+              content(data.service, "group")}
           </p>
         </div>
         <StateBadge state={current(data.service)} />
@@ -531,7 +543,7 @@ export function PublicApp() {
   );
 }
 function PublicDashboard() {
-  const { t, locale } = useI18n(),
+  const { t, locale, content } = useI18n(),
     date = useDate();
   const [desktop, setDesktop] = useState(
     () => window.matchMedia("(min-width: 1024px)").matches,
@@ -603,7 +615,15 @@ function PublicDashboard() {
       : "overview";
   const services = data?.services || [],
     visible = services.filter((s) =>
-      (s.name + " " + s.group + " " + s.description)
+      (
+        content(s, "name") +
+        " " +
+        content(s, "group") +
+        " " +
+        content(s, "description") +
+        " " +
+        JSON.stringify(s.translations || {})
+      )
         .toLowerCase()
         .includes(query.toLowerCase()),
     );
@@ -694,7 +714,12 @@ function PublicDashboard() {
               className="shrink-0"
             >
               <FrameHeader>
-                <FrameTitle>{t(group)}</FrameTitle>
+                <FrameTitle>
+                  {content(
+                    visible.find((s) => s.group === group),
+                    "group",
+                  )}
+                </FrameTitle>
               </FrameHeader>
               {visible
                 .filter((s) => s.group === group)
@@ -706,7 +731,9 @@ function PublicDashboard() {
                           className="flex min-w-0 items-center gap-2 text-sm font-semibold hover:underline"
                           href={"#service/" + service.id}
                         >
-                          <span className="break-all">{service.name}</span>
+                          <span className="break-all">
+                            {content(service, "name")}
+                          </span>
                           <ArrowUpRight className="size-3 shrink-0" />
                         </a>
                         <StateBadge state={current(service)} />
@@ -770,10 +797,10 @@ function PublicDashboard() {
               <button
                 type="button"
                 className="min-w-0 truncate text-start text-sm font-medium hover:underline"
-                title={i.title}
+                title={content(i, "title")}
                 onClick={() => setSelected(i)}
               >
-                {i.title.replace(/ is (down|unavailable)$/, "")}
+                {content(i, "title")}
               </button>
               <StateBadge state={i.phase} />
             </div>
@@ -803,7 +830,7 @@ function PublicDashboard() {
             className="flex min-w-0 flex-col gap-1 hover:underline"
           >
             <span className="truncate text-sm font-medium">
-              {planned[0].title}
+              {content(planned[0], "title")}
             </span>
             <span className="text-xs text-muted-foreground">
               {date(planned[0].startsAt)} — {date(planned[0].endsAt)}

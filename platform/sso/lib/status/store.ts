@@ -12,6 +12,12 @@ import {
   PHASES,
   IMPACTS,
 } from "./core.mjs";
+import {
+  contentInput,
+  withoutMessage,
+  automaticIncidentContent,
+  automaticUpdateContent,
+} from "./content.mjs";
 type Row = Record<string, any>;
 export function serviceRow(r: Row) {
   return {
@@ -21,8 +27,10 @@ export function serviceRow(r: Row) {
     url: r.url,
     group: r.group_name,
     description: r.description,
+    translations: r.translations || {},
     enabled: r.enabled,
     isPublic: r.is_public,
+    deletedAt: r.deleted_at ?? null,
     expectedMin: r.expected_min,
     expectedMax: r.expected_max,
     timeoutMs: r.timeout_ms,
@@ -39,6 +47,7 @@ export function serviceRow(r: Row) {
 const incidentRow = (r: Row) => ({
   id: r.id,
   title: r.title,
+  translations: r.translations || {},
   description: r.description,
   phase: r.phase,
   impact: r.impact,
@@ -54,6 +63,7 @@ const incidentRow = (r: Row) => ({
 const maintenanceRow = (r: Row) => ({
   id: r.id,
   title: r.title,
+  translations: r.translations || {},
   description: r.description,
   serviceIds: r.service_ids,
   startsAt: r.starts_at,
@@ -66,10 +76,11 @@ const maintenanceRow = (r: Row) => ({
     cancelled: r.cancelled,
   }),
 });
-export async function services() {
+export async function services(includeDeleted = false) {
   return (
     await query<Row>(
-      "select s.*,t.status,t.checked_at,t.response_ms,t.http_status,t.reason from rifzki_status.services s left join rifzki_status.state t on t.service_id=s.id order by s.group_name,s.created_at",
+      "select s.*,t.status,t.checked_at,t.response_ms,t.http_status,t.reason from rifzki_status.services s left join rifzki_status.state t on t.service_id=s.id where ($1::boolean or s.deleted_at is null) order by s.group_name,s.created_at",
+      [includeDeleted],
     )
   ).map(serviceRow);
 }
@@ -81,7 +92,7 @@ export async function incidents(page = 0, serviceId?: string, admin = false) {
   const params: any[] = [10, page * 10];
   if (serviceId) params.push(serviceId);
   const rows = await query<Row>(
-    `select i.*,coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'phase',u.phase,'message',u.message,'at',u.created_at) order by u.created_at desc) from rifzki_status.updates u where u.incident_id=i.id),'[]') as updates,count(*) over() as total from rifzki_status.incidents i where ${where}${filter} order by i.started_at desc,i.id desc limit $1 offset $2`,
+    `select i.*,coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'phase',u.phase,'message',u.message,'translations',u.translations,'at',u.created_at) order by u.created_at desc) from rifzki_status.updates u where u.incident_id=i.id),'[]') as updates,count(*) over() as total from rifzki_status.incidents i where ${where}${filter} order by i.started_at desc,i.id desc limit $1 offset $2`,
     params,
   );
   return {
@@ -119,7 +130,7 @@ export async function publicSnapshot() {
   const [all, active, maintenance, monitor, daily] = await Promise.all([
     services(),
     query<Row>(
-      "select i.*,coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'phase',u.phase,'message',u.message,'at',u.created_at) order by u.created_at desc) from rifzki_status.updates u where u.incident_id=i.id),'[]') as updates from rifzki_status.incidents i where i.phase<>'resolved' order by i.started_at desc limit 100",
+      "select i.*,coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'phase',u.phase,'message',u.message,'translations',u.translations,'at',u.created_at) order by u.created_at desc) from rifzki_status.updates u where u.incident_id=i.id),'[]') as updates from rifzki_status.incidents i where i.phase<>'resolved' order by i.started_at desc limit 100",
     ),
     maintenances(),
     pipeline(),
@@ -195,7 +206,7 @@ export async function audit(
   );
 }
 export async function adminData(resource: string) {
-  if (resource === "services") return { items: await services() };
+  if (resource === "services") return { items: await services(true) };
   if (resource === "incidents") return incidents(0, undefined, true);
   if (resource === "maintenance") return { items: await maintenances(true) };
   if (resource === "pipeline")
@@ -219,6 +230,8 @@ export async function mutate(
   id: string | undefined,
   body: Row,
 ) {
+  const translated = contentInput(body.translations, resource);
+  if (translated) body = { ...body, ...translated["en-US"] };
   const client = await database().connect();
   try {
     await client.query("begin");
@@ -226,6 +239,87 @@ export async function mutate(
     await client.query(
       "select pg_advisory_xact_lock(hashtext('rifzki-status-config'))",
     );
+    if (resource === "services" && !id && body.operation !== undefined) {
+      const { operation, targets } = body;
+      if (
+        !["delete", "restore", "pause", "resume", "publish", "hide"].includes(
+          operation,
+        ) ||
+        !Array.isArray(targets) ||
+        !targets.length ||
+        targets.length > 100 ||
+        targets.some(
+          (v: Row) =>
+            !v ||
+            !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v.id) ||
+            !Number.isSafeInteger(v.version),
+        )
+      )
+        throw Error("Invalid service selection.");
+      const keys = ids(targets.map((v: Row) => v.id));
+      if (keys.length !== targets.length)
+        throw Error("Invalid service selection.");
+      const before = (
+        await client.query(
+          "select * from rifzki_status.services where id=any($1::uuid[]) order by id for update",
+          [keys],
+        )
+      ).rows;
+      if (
+        before.length !== targets.length ||
+        before.some(
+          (s: Row) =>
+            s.version !== targets.find((v: Row) => v.id === s.id)?.version ||
+            Boolean(s.deleted_at) !== (operation === "restore"),
+        )
+      )
+        throw Error("CONFLICT");
+      if (operation === "resume") {
+        const active = await client.query(
+          "select count(*)::int n from rifzki_status.services where enabled or id=any($1::uuid[])",
+          [keys],
+        );
+        if (active.rows[0].n > 50)
+          throw Error("The free-tier service limit is 50.");
+      }
+      const changed = (
+        await client.query(
+          "update rifzki_status.services set enabled=case when $2 in ('pause','delete','restore') then false when $2='resume' then true else enabled end, is_public=case when $2 in ('hide','delete','restore') then false when $2='publish' then true else is_public end, deleted_at=case when $2='delete' then now() else null end, updated_at=now(), version=version+1 where id=any($1::uuid[]) returning *",
+          [keys, operation],
+        )
+      ).rows;
+      const reset = before
+        .filter(
+          (s: Row) =>
+            operation === "delete" ||
+            s.enabled !== changed.find((v: Row) => v.id === s.id)?.enabled,
+        )
+        .map((s: Row) => s.id);
+      if (reset.length)
+        await client.query(
+          "delete from rifzki_status.state where service_id=any($1::uuid[])",
+          [reset],
+        );
+      await client.query(
+        "insert into rifzki_status.audit(actor,action,entity,entity_id,detail) select $1,$2,'services',item->>'id',item from jsonb_array_elements($3::jsonb) item",
+        [
+          actor,
+          operation,
+          JSON.stringify(
+            changed.map((s: Row) => ({
+              id: s.id,
+              name: s.name,
+              version: s.version,
+              enabled: s.enabled,
+              isPublic: s.is_public,
+              deletedAt: s.deleted_at,
+            })),
+          ),
+        ],
+      );
+      await client.query("commit");
+      return { changed: changed.length };
+    }
     let saved: Row;
     if (resource === "services") {
       const b = serviceInput(body);
@@ -251,11 +345,6 @@ export async function mutate(
           throw Error("The free-tier service limit is 50.");
       }
       if (!id) {
-        const count = await client.query(
-          "select count(*)::int as n from rifzki_status.services where enabled",
-        );
-        if (count.rows[0].n >= 50)
-          throw Error("The free-tier service limit is 50.");
         const r = await client.query(
           "insert into rifzki_status.services(slug,name,url,group_name,description,enabled,is_public,expected_min,expected_max,timeout_ms,failure_threshold) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *",
           values,
@@ -269,7 +358,7 @@ export async function mutate(
           )
         ).rows[0];
         const r = await client.query(
-          "update rifzki_status.services set slug=$1,name=$2,url=$3,group_name=$4,description=$5,enabled=$6,is_public=$7,expected_min=$8,expected_max=$9,timeout_ms=$10,failure_threshold=$11,version=version+1,updated_at=now() where id=$12 and version=$13 returning *",
+          "update rifzki_status.services set slug=$1,name=$2,url=$3,group_name=$4,description=$5,enabled=$6,is_public=$7,expected_min=$8,expected_max=$9,timeout_ms=$10,failure_threshold=$11,version=version+1,updated_at=now() where id=$12 and version=$13 and deleted_at is null returning *",
           [...values, id, integer(body.version, 1, 2147483647)],
         );
         if (!r.rows.length) throw Error("CONFLICT");
@@ -333,8 +422,25 @@ export async function mutate(
       }
       if (body.message)
         await client.query(
-          "insert into rifzki_status.updates(incident_id,phase,message,author) values($1,$2,$3,$4)",
-          [saved.id, phase, text(body.message, 4000), actor],
+          "insert into rifzki_status.updates(incident_id,phase,message,author,translations) values($1,$2,$3,$4,$5::jsonb)",
+          [
+            saved.id,
+            phase,
+            text(body.message, 4000),
+            actor,
+            JSON.stringify(
+              translated
+                ? Object.fromEntries(
+                    Object.entries(translated).map(
+                      ([locale, fields]: [string, any]) => [
+                        locale,
+                        { message: fields.message },
+                      ],
+                    ),
+                  )
+                : {},
+            ),
+          ],
         );
     } else if (resource === "maintenance") {
       const serviceIds = ids(body.serviceIds);
@@ -371,6 +477,21 @@ export async function mutate(
         saved = maintenanceRow(r.rows[0]);
       }
     } else throw Error("Unknown resource.");
+    if (translated) {
+      const table = {
+        services: "services",
+        incidents: "incidents",
+        maintenance: "maintenance",
+      }[resource];
+      if (!table) throw Error("Unknown resource.");
+      const translations =
+        resource === "incidents" ? withoutMessage(translated) : translated;
+      await client.query(
+        `update rifzki_status.${table} set translations=$1::jsonb where id=$2`,
+        [JSON.stringify(translations), saved.id],
+      );
+      saved.translations = translations;
+    }
     await audit(
       actor,
       id ? "updated" : "created",
@@ -536,7 +657,7 @@ export async function ingest(body: Row, identity: Row) {
       if (previous.cycle_at && +new Date(previous.cycle_at) >= +cycle) continue;
       if (next.status === "outage" && !planned) {
         const incident = await client.query(
-          "insert into rifzki_status.incidents(title,description,impact,service_ids,source,auto_service_id,started_at) values($1,$2,'major',$3,'automatic',$4,$5) on conflict(auto_service_id) where source='automatic' and phase<>'resolved' do nothing returning id",
+          "insert into rifzki_status.incidents(title,description,impact,service_ids,source,auto_service_id,started_at,translations) values($1,$2,'major',$3,'automatic',$4,$5,$6::jsonb) on conflict(auto_service_id) where source='automatic' and phase<>'resolved' do nothing returning id",
           [
             service.name + " is unavailable",
             "Monitoring detected " +
@@ -546,14 +667,22 @@ export async function ingest(body: Row, identity: Row) {
             [service.id],
             service.id,
             at,
+            JSON.stringify(
+              automaticIncidentContent(
+                service.name,
+                service.failure_threshold,
+                reason,
+              ),
+            ),
           ],
         );
         if (incident.rows[0])
           await client.query(
-            "insert into rifzki_status.updates(incident_id,phase,message,author) values($1,'investigating',$2,'monitor')",
+            "insert into rifzki_status.updates(incident_id,phase,message,author,translations) values($1,'investigating',$2,'monitor',$3::jsonb)",
             [
               incident.rows[0].id,
               "Repeated monitoring failures confirmed. Investigation is required.",
+              JSON.stringify(automaticUpdateContent()),
             ],
           );
       }
@@ -564,8 +693,8 @@ export async function ingest(body: Row, identity: Row) {
         );
         for (const incident of recovered.rows)
           await client.query(
-            "insert into rifzki_status.updates(incident_id,phase,message,author) values($1,'resolved','The latest check confirms the service has recovered.','monitor')",
-            [incident.id],
+            "insert into rifzki_status.updates(incident_id,phase,message,author,translations) values($1,'resolved','The latest check confirms the service has recovered.','monitor',$2::jsonb)",
+            [incident.id, JSON.stringify(automaticUpdateContent(true))],
           );
       }
     }

@@ -1,4 +1,8 @@
+export type Translations = Partial<
+  Record<"en-US" | "id-ID", Record<string, string>>
+>;
 export type Service = {
+  translations?: Translations;
   id: string;
   slug: string;
   name: string;
@@ -7,6 +11,7 @@ export type Service = {
   description: string;
   enabled: boolean;
   isPublic: boolean;
+  deletedAt?: string | null;
   expectedMin: number;
   expectedMax: number;
   timeoutMs: number;
@@ -31,6 +36,7 @@ export type Day = {
   responseCount: number;
 };
 export type Incident = {
+  translations?: Translations;
   id: string;
   title: string;
   description: string;
@@ -42,9 +48,16 @@ export type Incident = {
   resolvedAt: string | null;
   rootCause: string;
   version: number;
-  updates: { id: string; phase: string; message: string; at: string }[];
+  updates: {
+    translations?: Translations;
+    id: string;
+    phase: string;
+    message: string;
+    at: string;
+  }[];
 };
 export type Maintenance = {
+  translations?: Translations;
   id: string;
   title: string;
   description: string;

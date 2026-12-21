@@ -1,3 +1,5 @@
+import { LocalizedDialogContent as DialogContent } from "./localized-dialog";
+import { ServiceManager } from "./service-manager";
 // The clock is used for measured-data expiry and the new-maintenance default window, never generated demo data.
 import {
   useCallback,
@@ -33,7 +35,6 @@ import {
 } from "@/components/ui/select";
 import {
   Dialog,
-  DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
@@ -51,7 +52,8 @@ import {
   LABELS,
 } from "./shared";
 import { Grid } from "./grid";
-import { useI18n, useDate } from "./i18n";
+import { contentDraft } from "./lib/content.mjs";
+import { useI18n, useDate, translateTo } from "./i18n";
 import { SSO, downloadCsv } from "./lib/api";
 import type { Service, Incident, Maintenance, Pipeline } from "./types";
 type Session = { user: { name: string; email: string }; csrf: string };
@@ -70,7 +72,7 @@ function FormField({
   label: string;
   children: React.ReactNode;
 }) {
-  const { t } = useI18n();
+  const { t, content } = useI18n();
   return (
     <div className="flex flex-col gap-2">
       <Label>{t(label)}</Label>
@@ -89,7 +91,7 @@ function Choice({
   onChange: (v: string) => void;
   label: string;
 }) {
-  const { t } = useI18n();
+  const { t, content } = useI18n();
   return (
     <Select
       value={value}
@@ -109,7 +111,60 @@ function Choice({
     </Select>
   );
 }
-function Editor({
+function BilingualField({
+  label,
+  field,
+  draft,
+  change,
+  required = false,
+  maxLength = 4000,
+  multiline = false,
+}: {
+  label: string;
+  field: string;
+  draft: RecordData;
+  change: (locale: string, field: string, value: string) => void;
+  required?: boolean;
+  maxLength?: number;
+  multiline?: boolean;
+}) {
+  const { t, content } = useI18n();
+  const needsBoth =
+    required ||
+    ["en-US", "id-ID"].some((locale) =>
+      draft.translations[locale][field]?.trim(),
+    );
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-3">
+      <legend className="mb-2 text-sm font-medium">{t(label)}</legend>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {(
+          [
+            ["en-US", "English (US)"],
+            ["id-ID", "Bahasa Indonesia"],
+          ] as const
+        ).map(([locale, language]) => {
+          const Control = multiline ? Textarea : Input;
+          return (
+            <div key={locale} className="flex min-w-0 flex-col gap-2">
+              <Label htmlFor={field + "-" + locale}>{language}</Label>
+              <Control
+                id={field + "-" + locale}
+                lang={locale}
+                aria-label={t(label) + " · " + language}
+                required={needsBoth}
+                maxLength={maxLength}
+                value={draft.translations[locale][field] || ""}
+                onChange={(e) => change(locale, field, e.target.value)}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+export function Editor({
   resource,
   record,
   services,
@@ -122,9 +177,12 @@ function Editor({
   close: () => void;
   save: (value: RecordData) => Promise<void>;
 }) {
-  const { t } = useI18n(),
+  const { t, content } = useI18n(),
     [draft, setDraft] = useState<RecordData>(() => ({
       ...record,
+      translations: contentDraft(record, resource, (value: string) =>
+        translateTo(value, "id-ID"),
+      ),
       name: record.name || "",
       url: record.url || "",
       slug: record.slug || "",
@@ -151,12 +209,37 @@ function Editor({
     [error, setError] = useState("");
   const set = (key: string, value: any) =>
     setDraft((d) => ({ ...d, [key]: value }));
+  const changeContent = (locale: string, field: string, value: string) =>
+    setDraft((d) => ({
+      ...d,
+      translations: {
+        ...d.translations,
+        [locale]: { ...d.translations[locale], [field]: value },
+      },
+    }));
+  const translatedField = (
+    label: string,
+    field: string,
+    maxLength: number,
+    required = false,
+    multiline = false,
+  ) => (
+    <BilingualField
+      label={label}
+      field={field}
+      draft={draft}
+      change={changeContent}
+      maxLength={maxLength}
+      required={required}
+      multiline={multiline}
+    />
+  );
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
     setSaving(true);
     try {
-      const value = { ...draft };
+      const value = { ...draft, ...draft.translations["en-US"] };
       if (resource === "maintenance") {
         value.startsAt = new Date(draft.startsAt).toISOString();
         value.endsAt = new Date(draft.endsAt).toISOString();
@@ -198,28 +281,22 @@ function Editor({
               <AlertDescription>{t(error)}</AlertDescription>
             </Alert>
           )}
+          {record.id &&
+            !record.translations?.["en-US"] &&
+            (record.title || record.description) && (
+              <details className="rounded-lg border p-3 text-sm">
+                <summary>{t("Original content awaiting translation")}</summary>
+                <p className="mt-2 whitespace-pre-wrap">{record.title}</p>
+                <p className="mt-2 whitespace-pre-wrap">{record.description}</p>
+                {record.rootCause && (
+                  <p className="mt-2 whitespace-pre-wrap">{record.rootCause}</p>
+                )}
+              </details>
+            )}
           {resource === "services" ? (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField label="Service name">
-                  <Input
-                    aria-label={t("Service name")}
-                    required
-                    maxLength={120}
-                    value={draft.name}
-                    onChange={(e) => set("name", e.target.value)}
-                  />
-                </FormField>
-                <FormField label="Group">
-                  <Input
-                    aria-label={t("Group")}
-                    required
-                    maxLength={80}
-                    value={draft.group}
-                    onChange={(e) => set("group", e.target.value)}
-                  />
-                </FormField>
-              </div>
+              {translatedField("Service name", "name", 120, true)}
+              {translatedField("Group", "group", 80, true)}
               <FormField label="HTTPS URL">
                 <Input
                   aria-label={t("HTTPS URL")}
@@ -238,14 +315,7 @@ function Editor({
                   onChange={(e) => set("slug", e.target.value)}
                 />
               </FormField>
-              <FormField label="Description">
-                <Textarea
-                  aria-label={t("Description")}
-                  maxLength={500}
-                  value={draft.description}
-                  onChange={(e) => set("description", e.target.value)}
-                />
-              </FormField>
+              {translatedField("Description", "description", 500, false, true)}
               <div className="grid grid-cols-2 gap-4">
                 <FormField label="Expected HTTP minimum">
                   <Input
@@ -318,23 +388,8 @@ function Editor({
             </>
           ) : (
             <>
-              <FormField label="Title">
-                <Input
-                  aria-label={t("Title")}
-                  required
-                  maxLength={180}
-                  value={draft.title}
-                  onChange={(e) => set("title", e.target.value)}
-                />
-              </FormField>
-              <FormField label="Description">
-                <Textarea
-                  aria-label={t("Description")}
-                  maxLength={4000}
-                  value={draft.description}
-                  onChange={(e) => set("description", e.target.value)}
-                />
-              </FormField>
+              {translatedField("Title", "title", 180, true)}
+              {translatedField("Description", "description", 4000, false, true)}
               <fieldset className="flex flex-col gap-3">
                 <legend className="mb-3 text-sm font-medium">
                   {t("Affected services")}
@@ -358,7 +413,7 @@ function Editor({
                           )
                         }
                       />
-                      <span className="break-all">{s.name}</span>
+                      <span className="break-all">{content(s, "name")}</span>
                     </label>
                   ))}
                 </div>
@@ -393,22 +448,20 @@ function Editor({
                       />
                     </FormField>
                   </div>
-                  <FormField label="Public update">
-                    <Textarea
-                      aria-label={t("Public update")}
-                      maxLength={4000}
-                      value={draft.message}
-                      onChange={(e) => set("message", e.target.value)}
-                    />
-                  </FormField>
-                  <FormField label="Root cause">
-                    <Textarea
-                      aria-label={t("Root cause")}
-                      maxLength={8000}
-                      value={draft.rootCause}
-                      onChange={(e) => set("rootCause", e.target.value)}
-                    />
-                  </FormField>
+                  {translatedField(
+                    "Public update",
+                    "message",
+                    4000,
+                    false,
+                    true,
+                  )}
+                  {translatedField(
+                    "Root cause",
+                    "rootCause",
+                    8000,
+                    false,
+                    true,
+                  )}
                 </>
               ) : (
                 <>
@@ -468,7 +521,7 @@ function Editor({
   );
 }
 export function AdminApp() {
-  const { t } = useI18n(),
+  const { t, content } = useI18n(),
     date = useDate();
   const [session, setSession] = useState<Session | null>(null),
     [verifying, setVerifying] = useState(true),
@@ -560,7 +613,7 @@ export function AdminApp() {
       const registry =
         resource === "services" ? next : await call("/admin/services");
       setData(next);
-      setServices(registry.items);
+      setServices(registry.items.filter((s: Service) => !s.deletedAt));
     } catch {
       setError(true);
     } finally {
@@ -597,60 +650,15 @@ export function AdminApp() {
       ),
       size: 90,
     };
-    if (resource === "services")
-      return [
-        {
-          accessorKey: "name",
-          header: t("Service"),
-          cell: ({ row }: any) => (
-            <div className="flex flex-col gap-1">
-              <span className="font-medium">{row.original.name}</span>
-              <span className="text-xs text-muted-foreground">
-                {row.original.group}
-              </span>
-            </div>
-          ),
-          size: 240,
-        },
-        {
-          id: "status",
-          header: t("Status"),
-          cell: ({ row }: any) => (
-            <StateBadge
-              state={
-                !row.original.enabled
-                  ? "paused"
-                  : row.original.checkedAt &&
-                      Date.now() - Date.parse(row.original.checkedAt) < 720000
-                    ? row.original.status
-                    : "unknown"
-              }
-            />
-          ),
-          size: 160,
-        },
-        {
-          id: "response",
-          header: t("Response time"),
-          cell: ({ row }: any) =>
-            row.original.responseMs === null ||
-            !row.original.checkedAt ||
-            Date.now() - Date.parse(row.original.checkedAt) > 720000
-              ? "—"
-              : row.original.responseMs + " ms",
-          size: 120,
-        },
-        {
-          id: "checked",
-          header: t("Last checked"),
-          cell: ({ row }: any) => date(row.original.checkedAt),
-          size: 180,
-        },
-        edit,
-      ];
+    if (resource === "services") return [];
     if (resource === "incidents")
       return [
-        { accessorKey: "title", header: t("Incident"), size: 320 },
+        {
+          accessorKey: "title",
+          header: t("Incident"),
+          size: 320,
+          cell: ({ row }: any) => content(row.original, "title"),
+        },
         {
           id: "phase",
           header: t("Phase"),
@@ -678,7 +686,12 @@ export function AdminApp() {
       ];
     if (resource === "maintenance")
       return [
-        { accessorKey: "title", header: t("Maintenance"), size: 300 },
+        {
+          accessorKey: "title",
+          header: t("Maintenance"),
+          size: 300,
+          cell: ({ row }: any) => content(row.original, "title"),
+        },
         {
           id: "phase",
           header: t("Status"),
@@ -710,7 +723,15 @@ export function AdminApp() {
           cell: ({ row }: any) => date(row.original.created_at),
           size: 180,
         },
-        { accessorKey: "entity_id", header: t("Record"), size: 220 },
+        {
+          accessorKey: "entity_id",
+          cell: ({ row }: any) =>
+            row.original.detail?.name ||
+            row.original.detail?.record?.name ||
+            row.original.entity_id,
+          header: t("Record"),
+          size: 220,
+        },
       ];
     return [
       { accessorKey: "id", header: t("Run"), size: 200 },
@@ -728,7 +749,7 @@ export function AdminApp() {
       },
       { accessorKey: "duration_ms", header: t("Duration (ms)"), size: 140 },
     ];
-  }, [resource, t, date]);
+  }, [resource, t, content, date]);
   const rows = (resource === "pipeline" ? data?.runs : data?.items) || [],
     filtered = rows.filter((r: RecordData) =>
       JSON.stringify(r).toLowerCase().includes(search.toLowerCase()),
@@ -752,9 +773,7 @@ export function AdminApp() {
       {verifying ? (
         <Loading />
       ) : !session ? (
-        <Panel
-          title="Administrator sign-in"
-        >
+        <Panel title="Administrator sign-in">
           {!available && (
             <ErrorState
               retry={() => location.reload()}
@@ -885,26 +904,28 @@ export function AdminApp() {
                 >
                   <RefreshCw />
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!rows.length}
-                  onClick={() =>
-                    downloadCsv(
-                      "rifzki-" + resource,
-                      Object.keys(rows[0]),
-                      rows.map((r: RecordData) =>
-                        Object.values(r).map((v) =>
-                          typeof v === "object" ? JSON.stringify(v) : v,
+                {resource !== "services" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!rows.length}
+                    onClick={() =>
+                      downloadCsv(
+                        "rifzki-" + resource,
+                        Object.keys(rows[0]),
+                        rows.map((r: RecordData) =>
+                          Object.values(r).map((v) =>
+                            typeof v === "object" ? JSON.stringify(v) : v,
+                          ),
                         ),
-                      ),
-                    )
-                  }
-                >
-                  <Download />
-                  {t("Export")}
-                </Button>
+                      )
+                    }
+                  >
+                    <Download />
+                    {t("Export")}
+                  </Button>
+                )}
                 {creatable && (
                   <Button
                     type="button"
@@ -920,16 +941,34 @@ export function AdminApp() {
             }
           >
             <div className="flex min-w-0 flex-col gap-4">
-              <Input
-                aria-label={t("Search records")}
-                placeholder={t("Search records")}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+              {resource !== "services" && (
+                <Input
+                  aria-label={t("Search records")}
+                  placeholder={t("Search records")}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              )}
               {error ? (
                 <ErrorState retry={refresh} />
               ) : loading && !data ? (
                 <Loading />
+              ) : resource === "services" ? (
+                <ServiceManager
+                  rows={data?.items || []}
+                  disabled={!available || loading}
+                  edit={(s) => setEditor(s)}
+                  apply={async (operation, targets) => {
+                    if (!available) throw Error("Session unavailable");
+                    const res = await call("/admin/services", {
+                      method: "POST",
+                      body: JSON.stringify({ operation, targets }),
+                    });
+                    if (res.changed !== targets.length)
+                      throw Error("Refresh and retry");
+                    await refresh();
+                  }}
+                />
               ) : (
                 <Grid
                   key={resource + search}

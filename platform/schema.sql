@@ -80,3 +80,10 @@ do $$ declare t record; begin
 end $$;
 grant usage on all sequences in schema rifzki_status to rifzki_identity_app;
 revoke all on all tables in schema rifzki_status from public,anon,authenticated;
+
+-- Additive extensions; existing deployments apply the versioned migrations.
+alter table rifzki_status.services add column if not exists deleted_at timestamptz;
+alter table rifzki_status.services add column if not exists translations jsonb not null default '{}' check (jsonb_typeof(translations)='object');
+alter table rifzki_status.incidents add column if not exists translations jsonb not null default '{}' check (jsonb_typeof(translations)='object');
+alter table rifzki_status.updates add column if not exists translations jsonb not null default '{}' check (jsonb_typeof(translations)='object');
+alter table rifzki_status.maintenance add column if not exists translations jsonb not null default '{}' check (jsonb_typeof(translations)='object');

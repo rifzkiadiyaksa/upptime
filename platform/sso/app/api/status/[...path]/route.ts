@@ -156,10 +156,10 @@ async function handle(
     )
       return reply({ error: "Request origin rejected." }, 403);
     requireMutation(request, session.session.token);
-    if (Number(request.headers.get("content-length") || 0) > 32768)
+    if (Number(request.headers.get("content-length") || 0) > 65536)
       return reply({ error: "Request too large." }, 413);
     const raw = await request.text();
-    if (raw.length > 32768) return reply({ error: "Request too large." }, 413);
+    if (raw.length > 65536) return reply({ error: "Request too large." }, 413);
     return reply(
       await mutate(session.user.email, path[1], path[2], JSON.parse(raw)),
       request.method === "POST" ? 201 : 200,
@@ -183,7 +183,7 @@ async function handle(
         409,
       );
     if (
-      /required|Invalid|invalid|Choose|valid|limit|replay|HTTP result|resolve after|no longer/.test(
+      /required|Invalid|invalid|Choose|valid|limit|replay|HTTP result|resolve after|no longer|Complete both/.test(
         message,
       )
     )

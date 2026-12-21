@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import type { Translations } from "./types";
 import { useI18n } from "./i18n";
 import { get } from "./lib/api";
 export type HistoryRange = "90d";
@@ -104,8 +105,12 @@ export function HistoryNotice() {
   );
 }
 export const Uptime = memo(
-  function Uptime({ service }: { service: { id: string; name: string } }) {
-    const { t, locale } = useI18n(),
+  function Uptime({
+    service,
+  }: {
+    service: { id: string; name: string; translations?: Translations };
+  }) {
+    const { t, locale, content } = useI18n(),
       { data, range, error } = useHistoryRange(),
       [tip, setTip] = useState<number | null>(null),
       [focused, setFocused] = useState(-1);
@@ -185,7 +190,7 @@ export const Uptime = memo(
         <div
           className="flex gap-px sm:gap-0.5"
           role="group"
-          aria-label={service.name + " · " + t(RANGE_LABELS[range])}
+          aria-label={content(service, "name") + " · " + t(RANGE_LABELS[range])}
         >
           {cells.map((b, i) => {
             return (
@@ -250,5 +255,6 @@ export const Uptime = memo(
   },
   (previous, next) =>
     previous.service.id === next.service.id &&
-    previous.service.name === next.service.name,
+    previous.service.name === next.service.name &&
+    previous.service.translations === next.service.translations,
 );
