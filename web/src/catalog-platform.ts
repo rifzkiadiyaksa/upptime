@@ -978,4 +978,10 @@ export const platformRows: string[][] = [
   ["Average response time", "Rata-rata waktu respons"],
   ["60 days", "60 hari"],
   ["90 days", "90 hari"],
+  ["Service updates", "Pembaruan layanan"],
+  ["View all", "Lihat semua"],
+  ["No active incidents.", "Tidak ada insiden aktif."],
+  ["Idle RTT", "RTT idle"],
+  ["IQI median", "Median IQI"],
+  ["Regional measurements do not establish service health.", "Pengukuran regional tidak menentukan kesehatan layanan."],
 ];

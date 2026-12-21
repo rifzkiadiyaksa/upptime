@@ -25,7 +25,7 @@ import {
   EmptyContent,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import {Preferences} from "./preferences";
+import { Preferences } from "./preferences";
 import { useI18n } from "./i18n";
 export const LABELS: Record<string, string> = {
   operational: "Operational",
@@ -72,9 +72,11 @@ export function StateBadge({ state }: { state: string }) {
 export function Shell({
   children,
   admin = false,
+  desktopViewport = false,
 }: {
   children: ReactNode;
   admin?: boolean;
+  desktopViewport?: boolean;
 }) {
   const { setLocale, t } = useI18n();
   const header = useRef<HTMLElement>(null);
@@ -90,7 +92,10 @@ export function Shell({
 
   return (
     <div
-      className="min-h-svh bg-background text-foreground"
+      className={
+        "min-h-svh bg-background text-foreground" +
+        (desktopViewport ? " trust-desktop-shell" : "")
+      }
       style={{ "--trust-header-height": headerHeight + "px" } as CSSProperties}
     >
       <a
@@ -126,7 +131,11 @@ export function Shell({
             </div>
           </a>
           <div className="flex items-center gap-2">
-            <Preferences initial="en" legacy="rifzki-theme" onLang={lang=>setLocale(lang==="en"?"en-US":"id-ID")}/>
+            <Preferences
+              initial="en"
+              legacy="rifzki-theme"
+              onLang={(lang) => setLocale(lang === "en" ? "en-US" : "id-ID")}
+            />
             {admin && (
               <a
                 href="https://status.rifzki.my.id/"
@@ -168,13 +177,29 @@ export function Panel({
   description,
   children,
   action,
+  compact = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   action?: ReactNode;
+  compact?: boolean;
 }) {
   const { t } = useI18n();
+  if (compact)
+    return (
+      <Frame spacing="sm">
+        <FramePanel>
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <FrameTitle>{t(title)}</FrameTitle>
+              {action}
+            </div>
+            {children}
+          </div>
+        </FramePanel>
+      </Frame>
+    );
   return (
     <Frame spacing="default">
       <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">

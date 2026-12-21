@@ -14,6 +14,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/reui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertTitle, AlertDescription } from "@/components/reui/alert";
@@ -532,6 +533,15 @@ export function PublicApp() {
 function PublicDashboard() {
   const { t, locale } = useI18n(),
     date = useDate();
+  const [desktop, setDesktop] = useState(
+    () => window.matchMedia("(min-width: 1024px)").matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1024px)"),
+      update = () => setDesktop(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [data, setData] = useState<Snapshot | null>(null),
     [error, setError] = useState(false),
     [loading, setLoading] = useState(false),
@@ -629,15 +639,222 @@ function PublicDashboard() {
   const planned = (data?.maintenance || []).filter((m) =>
     ["scheduled", "in_progress"].includes(m.phase),
   );
+  const directory = (
+    <section className="trust-directory flex min-h-0 min-w-0 flex-col gap-4 lg:gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="directory-heading"
+          className="text-lg font-semibold tracking-tight"
+        >
+          {t("Service directory")}
+        </h2>
+        <div className="relative w-full sm:w-72">
+          <Input
+            placeholder={t("Search services")}
+            aria-label={t("Search services")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      </div>
+      <div
+        className="trust-directory-scroll flex min-h-0 flex-col gap-4"
+        tabIndex={0}
+        role="region"
+        aria-labelledby="directory-heading"
+      >
+        {!visible.length ? (
+          <Panel title="Services">
+            <Empty
+              message={
+                query
+                  ? "No services match your search."
+                  : "No public services listed"
+              }
+              action={
+                query ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setQuery("")}
+                  >
+                    {t("Clear search")}
+                  </Button>
+                ) : undefined
+              }
+            />
+          </Panel>
+        ) : (
+          groups.map((group) => (
+            <Frame
+              key={group}
+              spacing={desktop ? "sm" : "default"}
+              stacked
+              className="shrink-0"
+            >
+              <FrameHeader>
+                <FrameTitle>{t(group)}</FrameTitle>
+              </FrameHeader>
+              {visible
+                .filter((s) => s.group === group)
+                .map((service) => (
+                  <FramePanel key={service.id}>
+                    <div className="flex min-w-0 flex-col gap-4 lg:gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <a
+                          className="flex min-w-0 items-center gap-2 text-sm font-semibold hover:underline"
+                          href={"#service/" + service.id}
+                        >
+                          <span className="break-all">{service.name}</span>
+                          <ArrowUpRight className="size-3 shrink-0" />
+                        </a>
+                        <StateBadge state={current(service)} />
+                      </div>
+                      <Uptime service={service} />
+                      <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                        <span>
+                          {usable(service) && service.responseMs !== null
+                            ? service.responseMs + " ms"
+                            : service.responseMs !== null
+                              ? t("Last measured") +
+                                ": " +
+                                service.responseMs +
+                                " ms"
+                              : t("No fresh response measurement")}
+                        </span>
+                        <span>
+                          {t("Last checked")} {date(service.checkedAt)}
+                        </span>
+                      </div>
+                    </div>
+                  </FramePanel>
+                ))}
+            </Frame>
+          ))
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Availability is based on measured samples. Unknown periods are not assumed healthy.",
+        )}
+      </p>
+    </section>
+  );
+  const sidebar = data ? (
+    <aside
+      className="hidden min-h-0 min-w-0 flex-col gap-3 lg:flex"
+      aria-label={t("Service updates")}
+    >
+      <Panel
+        compact
+        title="Active incidents"
+        action={
+          <div className="flex items-center gap-2">
+            <Badge variant="outline">{data.incidents.length}</Badge>
+            <a
+              href="#incidents"
+              className="text-xs text-muted-foreground hover:underline"
+            >
+              {t("View all")}
+            </a>
+          </div>
+        }
+      >
+        {data.incidents.length ? (
+          data.incidents.slice(0, 2).map((i) => (
+            <div
+              key={i.id}
+              className="flex min-w-0 items-center justify-between gap-2 border-t pt-2 first:border-0 first:pt-0"
+            >
+              <button
+                type="button"
+                className="min-w-0 truncate text-start text-sm font-medium hover:underline"
+                title={i.title}
+                onClick={() => setSelected(i)}
+              >
+                {i.title.replace(/ is (down|unavailable)$/, "")}
+              </button>
+              <StateBadge state={i.phase} />
+            </div>
+          ))
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {t("No active incidents.")}
+          </p>
+        )}
+      </Panel>
+      <Panel
+        compact
+        title="Scheduled maintenance"
+        action={
+          <a
+            href="#maintenance"
+            className="text-xs text-muted-foreground hover:underline"
+          >
+            {t("View all")}
+            {planned.length ? " (" + planned.length + ")" : ""}
+          </a>
+        }
+      >
+        {planned.length ? (
+          <a
+            href="#maintenance"
+            className="flex min-w-0 flex-col gap-1 hover:underline"
+          >
+            <span className="truncate text-sm font-medium">
+              {planned[0].title}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {date(planned[0].startsAt)} — {date(planned[0].endsAt)}
+            </span>
+          </a>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {t("No maintenance scheduled.")}
+          </p>
+        )}
+      </Panel>
+      <NetworkContext compact />
+    </aside>
+  ) : null;
+  const desktopViewport =
+    (view === "overview" || view === "services") &&
+    !hash.startsWith("service/") &&
+    !error &&
+    !delayed;
   return (
-    <Shell>
+    <Shell desktopViewport={desktopViewport}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">
             {t("Service status")}
           </h1>
+          {view === "overview" && data && (
+            <div className="hidden flex-wrap items-center gap-4 text-xs text-muted-foreground lg:flex">
+              {[
+                ["Monitored services", enabled.length],
+                ["Active incidents", data.incidents.length],
+                ["Upcoming maintenance", planned.length],
+                ["Check interval", "5 " + t("minutes")],
+              ].map(([label, value]) => (
+                <span key={label}>
+                  {t(String(label))}:{" "}
+                  <strong className="font-medium text-foreground tabular-nums">
+                    {value}
+                  </strong>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          {view === "overview" && data && (
+            <span className="hidden items-center gap-2 lg:inline-flex">
+              <span>{t("Monitoring pipeline")}</span>
+              <StateBadge state={data.monitor.status} />
+            </span>
+          )}
           <span>
             {t("Last checked")} {date(data?.monitor.lastRun?.completed_at)}
           </span>
@@ -660,7 +877,7 @@ function PublicDashboard() {
         }}
         className="bg-background lg:sticky lg:top-[var(--trust-header-height)] lg:z-30"
       >
-        <div className="min-w-0 overflow-x-auto py-2">
+        <div className="min-w-0 overflow-x-auto py-2 lg:py-0">
           <TabsList variant="line">
             <TabsTrigger value="overview">{t("Status")}</TabsTrigger>
             <TabsTrigger value="services">{t("Services")}</TabsTrigger>
@@ -704,8 +921,18 @@ function PublicDashboard() {
                   ? "Live status temporarily unavailable"
                   : titles[overall],
             )}
+            {!error && !delayed && enabled.length > 0 && (
+              <span className="hidden font-normal text-muted-foreground lg:inline">
+                {" — "}
+                {
+                  enabled.filter((s) => current(s) === "operational").length
+                } / {enabled.length} {t("services verified operational")}
+              </span>
+            )}
           </AlertTitle>
-          <AlertDescription>
+          <AlertDescription
+            className={!error && !delayed ? "lg:hidden" : undefined}
+          >
             {error || delayed ? (
               <>
                 <p>
@@ -758,7 +985,7 @@ function PublicDashboard() {
         <>
           {view === "overview" && (
             <>
-              <div className="grid min-w-0 grid-cols-2 gap-4 xl:grid-cols-4">
+              <div className="grid min-w-0 grid-cols-2 gap-4 lg:hidden">
                 {[
                   {
                     label: "Monitored services",
@@ -797,110 +1024,35 @@ function PublicDashboard() {
                 ))}
               </div>
               {data.incidents.length > 0 && (
-                <Panel title="Active incidents">
-                  {data.incidents.map((i) => (
-                    <IncidentCard
-                      key={i.id}
-                      incident={i}
-                      services={services}
-                      onOpen={setSelected}
-                    />
-                  ))}
-                </Panel>
+                <div className="lg:hidden">
+                  <Panel title="Active incidents">
+                    {data.incidents.map((i) => (
+                      <IncidentCard
+                        key={i.id}
+                        incident={i}
+                        services={services}
+                        onOpen={setSelected}
+                      />
+                    ))}
+                  </Panel>
+                </div>
               )}
             </>
           )}
           {(view === "overview" || view === "services") && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold tracking-tight">
-                  {t("Service directory")}
-                </h2>
-                <div className="relative w-full sm:w-72">
-                  <Input
-                    placeholder={t("Search services")}
-                    aria-label={t("Search services")}
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </div>
-              </div>
-              {!visible.length ? (
-                <Panel title="Services">
-                  <Empty
-                    message={
-                      query
-                        ? "No services match your search."
-                        : "No public services listed"
-                    }
-                    action={
-                      query ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setQuery("")}
-                        >
-                          {t("Clear search")}
-                        </Button>
-                      ) : undefined
-                    }
-                  />
-                </Panel>
-              ) : (
-                groups.map((group) => (
-                  <Frame key={group} spacing="default" stacked>
-                    <FrameHeader>
-                      <FrameTitle>{t(group)}</FrameTitle>
-                    </FrameHeader>
-                    {visible
-                      .filter((s) => s.group === group)
-                      .map((service) => (
-                        <FramePanel key={service.id}>
-                          <div className="flex min-w-0 flex-col gap-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <a
-                                className="flex min-w-0 items-center gap-2 text-sm font-semibold hover:underline"
-                                href={"#service/" + service.id}
-                              >
-                                <span className="break-all">
-                                  {service.name}
-                                </span>
-                                <ArrowUpRight className="size-3 shrink-0" />
-                              </a>
-                              <StateBadge state={current(service)} />
-                            </div>
-                            <Uptime service={service} />
-                            <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-                              <span>
-                                {usable(service) && service.responseMs !== null
-                                  ? service.responseMs + " ms"
-                                  : service.responseMs !== null
-                                    ? t("Last measured") +
-                                      ": " +
-                                      service.responseMs +
-                                      " ms"
-                                    : t("No fresh response measurement")}
-                              </span>
-                              <span>
-                                {t("Last checked")} {date(service.checkedAt)}
-                              </span>
-                            </div>
-                          </div>
-                        </FramePanel>
-                      ))}
-                  </Frame>
-                ))
-              )}
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  "Availability is based on measured samples. Unknown periods are not assumed healthy.",
-                )}
-              </p>
-            </>
+            <div
+              className={
+                view === "overview"
+                  ? "trust-workspace grid min-h-0 min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]"
+                  : "trust-workspace flex min-h-0 min-w-0 flex-col"
+              }
+            >
+              {directory}
+              {view === "overview" && sidebar}
+            </div>
           )}
           {view === "overview" && (
-            <>
+            <div className="flex flex-col gap-6 lg:hidden">
               <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
                 <Panel title="Scheduled maintenance">
                   <MaintenanceList items={planned} services={services} />
@@ -921,7 +1073,7 @@ function PublicDashboard() {
                 </Panel>
               </div>
               <NetworkContext />
-            </>
+            </div>
           )}
           {view === "incidents" && (
             <PublicHistory services={services} onOpen={setSelected} />

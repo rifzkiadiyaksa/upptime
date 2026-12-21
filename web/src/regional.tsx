@@ -9,7 +9,7 @@ import { useI18n, useDate } from "./i18n";
 import { createIntelligenceClient } from "./lib/intelligence-client.mjs";
 const PROXY =
   "https://rifzki-status-intelligence.re-open.workers.dev/api/network-intelligence";
-export function NetworkContext() {
+export function NetworkContext({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n(),
     date = useDate();
   const element = useRef<HTMLDivElement>(null),
@@ -69,6 +69,7 @@ export function NetworkContext() {
     <div ref={element}>
       <Panel
         title="Regional context"
+        compact={compact}
         action={
           <div className="flex gap-2">
             <Button
@@ -90,7 +91,7 @@ export function NetworkContext() {
           </div>
         }
       >
-        <div className="flex flex-col gap-4">
+        <div className={"flex flex-col " + (compact ? "gap-2" : "gap-4")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Badge variant={state ? "success-light" : "primary-light"}>
               {t(
@@ -105,7 +106,9 @@ export function NetworkContext() {
                     : "Telemetry unavailable",
               )}
             </Badge>
-            <span className="text-xs text-muted-foreground">
+            <span
+              className={compact ? "sr-only" : "text-xs text-muted-foreground"}
+            >
               {state
                 ? t("Retrieved") + " " + date(state.checkedAt)
                 : t("Awaiting a verified regional snapshot")}
@@ -114,14 +117,20 @@ export function NetworkContext() {
           {loading && !state ? (
             <Skeleton className="h-20 w-full" />
           ) : (
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div
+              className={
+                compact
+                  ? "grid grid-cols-4 gap-2"
+                  : "grid grid-cols-2 gap-4 lg:grid-cols-4"
+              }
+            >
               {[
                 {
-                  label: "Regional idle RTT",
+                  label: compact ? "Idle RTT" : "Regional idle RTT",
                   value: n(state?.latency?.idleMs, " ms"),
                 },
                 {
-                  label: "Regional IQI median",
+                  label: compact ? "IQI median" : "Regional IQI median",
                   value: n(state?.latency?.iqiP50Ms, " ms"),
                 },
                 { label: "HTTP/3", value: n(state?.adoption?.http3, "%") },
@@ -131,7 +140,12 @@ export function NetworkContext() {
                   <span className="text-xs text-muted-foreground">
                     {t(m.label)}
                   </span>
-                  <strong className="text-lg font-semibold tabular-nums">
+                  <strong
+                    className={
+                      (compact ? "text-sm" : "text-lg") +
+                      " font-semibold tabular-nums"
+                    }
+                  >
                     {m.value}
                   </strong>
                 </div>
@@ -140,7 +154,9 @@ export function NetworkContext() {
           )}
           <p className="text-xs text-muted-foreground">
             {t(
-              "Regional measurements do not prove the health of an individual service. Data is requested only while this section is visible.",
+              compact
+                ? "Regional measurements do not establish service health."
+                : "Regional measurements do not prove the health of an individual service. Data is requested only while this section is visible.",
             )}
           </p>
         </div>

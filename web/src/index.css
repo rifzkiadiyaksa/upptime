@@ -163,3 +163,49 @@
 .uptime-cell.degraded {
   background: var(--warning);
 }
+
+/* The viewport owns the desktop workspace height; only its directory is a scroll region.
+   Short windows and zoomed layouts retain normal document flow so no sidebar content is lost. */
+@media (min-width: 1024px) and (min-height: 720px) {
+  .trust-desktop-shell {
+    height: 100svh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .trust-desktop-shell > header,
+  .trust-desktop-shell > footer {
+    flex-shrink: 0;
+  }
+  .trust-desktop-shell > main {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    gap: 12px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    overflow: hidden;
+  }
+  .trust-desktop-shell > main > :not(.trust-workspace) {
+    flex-shrink: 0;
+  }
+  .trust-desktop-shell > footer {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .trust-desktop-shell .trust-workspace {
+    flex: 1;
+    min-height: 0;
+  }
+  .trust-desktop-shell .trust-directory {
+    min-height: 0;
+  }
+  .trust-desktop-shell .trust-directory-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+}

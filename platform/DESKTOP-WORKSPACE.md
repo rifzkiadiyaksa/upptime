@@ -1,0 +1,9 @@
+# Desktop status workspace
+
+The public overview uses a two-column desktop workspace. The service directory is the main column; active incidents, scheduled maintenance and regional context occupy a stationary right column. At widths of at least 1024px and heights of at least 720px, the viewport owns the shell height and only the service directory list scrolls. Search, global status, metrics and the sidebar remain visible. No arbitrary max-height is used on the directory.
+
+Desktop summary cards become one compact facts row. Active incidents show a count, the first two incident rows and a View all link; each incident row opens the complete existing dialog. Maintenance shows the next scheduled item and a link to the full schedule. Regional context retains the four real metrics, region selector, honest availability indicator and measurement disclaimer in a compact Frame. Monitoring freshness remains visible near Last checked. Ninety-day history and five-minute health checks are unchanged.
+
+The sidebar uses the existing ReUI Frame primitives at sm spacing because it is a dense operational summary. Installed primitives, theme and animation timings are not modified. Sidebar content is summarized rather than clipped or independently scrollable. On shorter desktop windows, normal page flow prevents loss of content, including during zoom. Mobile keeps its prior summary cards, full incidents, vertical service list, maintenance, monitoring health and regional section, with no internal directory scrollbar.
+
+Visual verification: 1366x768 and 1280x720 fit the overview, sidebar and footer without document scrolling; directory PageDown changes only its scrollTop. A 1024x768 check passed. The 390px mobile layout had no horizontal overflow, hid the desktop sidebar and retained ordinary document scrolling. Incident detail opened with its timeline and closed with Escape. A 1280x600 check used normal document flow, preserving access to all content.
