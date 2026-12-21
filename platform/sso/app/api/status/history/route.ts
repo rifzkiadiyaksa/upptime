@@ -8,8 +8,8 @@ const headers = {
   vary: "Origin",
 };
 export async function GET(request: Request) {
-  const range = new URL(request.url).searchParams.get("range") || "24h";
-  if (!["24h", "7d", "14d", "30d"].includes(range))
+  const range = new URL(request.url).searchParams.get("range") || "30d";
+  if (!["24h", "7d", "14d", "30d", "60d", "90d"].includes(range))
     return Response.json(
       { error: "Invalid availability period." },
       { status: 400, headers: { ...headers, "cache-control": "no-store" } },

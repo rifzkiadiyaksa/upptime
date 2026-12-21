@@ -976,4 +976,6 @@ export const platformRows: string[][] = [
   ["Hourly averages · UTC", "Rata-rata per jam · UTC"],
   ["Daily averages · UTC", "Rata-rata harian · UTC"],
   ["Average response time", "Rata-rata waktu respons"],
+  ["60 days", "60 hari"],
+  ["90 days", "90 hari"],
 ];

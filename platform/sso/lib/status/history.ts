@@ -1,7 +1,7 @@
 import "server-only";
 import { query } from "../db";
 import { historyWindow, completeHistory } from "./history-model.mjs";
-export async function publicHistory(range = "24h") {
+export async function publicHistory(range = "30d") {
   const window = historyWindow(range);
   const services = await query<{ id: string }>(
     "select id from rifzki_status.services where is_public order by id",

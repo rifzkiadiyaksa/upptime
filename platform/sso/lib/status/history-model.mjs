@@ -1,7 +1,7 @@
 const HOUR = 3600000,
   DAY = 24 * HOUR;
-export function historyWindow(range = "24h", now = Date.now()) {
-  if (!["24h", "7d", "14d", "30d"].includes(range))
+export function historyWindow(range = "30d", now = Date.now()) {
+  if (!["24h", "7d", "14d", "30d", "60d", "90d"].includes(range))
     throw Error("INVALID_RANGE");
   if (range === "24h")
     return {

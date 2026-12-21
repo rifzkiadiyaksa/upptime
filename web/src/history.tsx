@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "./i18n";
 import { get } from "./lib/api";
-export type HistoryRange = "24h" | "7d" | "14d" | "30d";
+export type HistoryRange = "30d" | "60d" | "90d";
 export type HistoryBucket = {
   at: string;
   healthy: number;
@@ -36,10 +36,9 @@ type History = {
   services: { id: string; buckets: HistoryBucket[] }[];
 };
 export const RANGE_LABELS = {
-  "24h": "24 hours",
-  "7d": "7 days",
-  "14d": "14 days",
   "30d": "30 days",
+  "60d": "60 days",
+  "90d": "90 days",
 };
 const Context = createContext<{
   range: HistoryRange;
@@ -48,7 +47,7 @@ const Context = createContext<{
   error: boolean;
   reload: () => void;
 }>({
-  range: "7d",
+  range: "30d",
   setRange: () => {},
   data: null,
   error: false,
@@ -56,7 +55,7 @@ const Context = createContext<{
 });
 export const useHistoryRange = () => useContext(Context);
 export function HistoryProvider({ children }: { children: ReactNode }) {
-  const [range, setRange] = useState<HistoryRange>("7d"),
+  const [range, setRange] = useState<HistoryRange>("30d"),
     [data, setData] = useState<History | null>(null),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
@@ -111,9 +110,6 @@ export function HistoryControls() {
     new Intl.DateTimeFormat(locale, {
       month: "short",
       day: "numeric",
-      ...(range === "24h"
-        ? { hour: "2-digit" as const, minute: "2-digit" as const }
-        : {}),
       timeZone: "UTC",
     }).format(new Date(at));
   return (
@@ -153,9 +149,7 @@ export function HistoryControls() {
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
-          range === "24h"
-            ? "Hourly history · checks every 5 minutes"
-            : "Daily history · checks every 5 minutes",
+          "Daily history · checks every 5 minutes",
         )}
       </p>
       {error && (
@@ -207,9 +201,6 @@ export function Uptime({ service }: { service: { id: string; name: string } }) {
     new Intl.DateTimeFormat(locale, {
       month: "short",
       day: "numeric",
-      ...(range === "24h"
-        ? { hour: "2-digit" as const, minute: "2-digit" as const }
-        : {}),
       timeZone: "UTC",
     }).format(new Date(at));
   const describe = (b: HistoryBucket) =>

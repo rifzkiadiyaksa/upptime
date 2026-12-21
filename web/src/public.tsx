@@ -494,9 +494,7 @@ function Detail({
           </div>
           <p className="text-xs text-muted-foreground">
             {t(
-              history.range === "24h"
-                ? "Hourly averages · UTC"
-                : "Daily averages · UTC",
+              "Daily averages · UTC",
             )}
           </p>
           <p className="text-xs text-muted-foreground">
