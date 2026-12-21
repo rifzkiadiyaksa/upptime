@@ -48,7 +48,7 @@ const Context = createContext<{
   error: boolean;
   reload: () => void;
 }>({
-  range: "24h",
+  range: "7d",
   setRange: () => {},
   data: null,
   error: false,
@@ -56,7 +56,7 @@ const Context = createContext<{
 });
 export const useHistoryRange = () => useContext(Context);
 export function HistoryProvider({ children }: { children: ReactNode }) {
-  const [range, setRange] = useState<HistoryRange>("24h"),
+  const [range, setRange] = useState<HistoryRange>("7d"),
     [data, setData] = useState<History | null>(null),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
