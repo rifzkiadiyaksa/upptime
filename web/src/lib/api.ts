@@ -1,5 +1,5 @@
 export const SSO = "https://sso.rifzki.my.id";
-export const API = import.meta.env.DEV ? "/api/status" : SSO + "/api/status";
+export const API = process.env.NODE_ENV === "development" ? "/api/status" : SSO + "/api/status";
 export async function get<T>(path: string): Promise<T> {
   const r = await fetch(API + path, {
     credentials: "omit",

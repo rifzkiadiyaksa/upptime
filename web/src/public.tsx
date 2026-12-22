@@ -1,6 +1,13 @@
 import { LocalizedDialogContent as DialogContent } from "./localized-dialog";
 // Freshness and daily buckets intentionally use the real clock: stale measurements must never render as healthy.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Activity,
   CheckCircle2,
@@ -545,12 +552,11 @@ export function PublicApp() {
 function PublicDashboard() {
   const { t, locale, content } = useI18n(),
     date = useDate();
-  const [desktop, setDesktop] = useState(
-    () => window.matchMedia("(min-width: 1024px)").matches,
-  );
+  const [desktop, setDesktop] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)"),
       update = () => setDesktop(media.matches);
+    update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
@@ -559,14 +565,16 @@ function PublicDashboard() {
     [loading, setLoading] = useState(false),
     [query, setQuery] = useState(""),
     [selected, setSelected] = useState<Incident | null>(null),
-    [hash, setHash] = useState(location.hash.slice(1) || "overview");
+    [hash, setHash] = useState("overview");
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const next = await get<Snapshot>("/public");
       if (!Array.isArray(next.services)) throw Error("Invalid data");
-      setData(next);
-      setError(false);
+      startTransition(() => {
+        setData(next);
+        setError(false);
+      });
       try {
         sessionStorage.setItem("rifzki-status-snapshot", JSON.stringify(next));
       } catch {}
@@ -605,6 +613,7 @@ function PublicDashboard() {
       setHash(location.hash.slice(1) || "overview");
       window.scrollTo({ top: 0, behavior: "instant" });
     };
+    change();
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);

@@ -1,5 +1,6 @@
 import {
   createContext,
+  startTransition,
   memo,
   useMemo,
   useContext,
@@ -62,8 +63,10 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
         if (next.range !== range || !Array.isArray(next.services))
           throw Error("Invalid history");
         if (active) {
-          setData(next);
-          setError(false);
+          startTransition(() => {
+            setData(next);
+            setError(false);
+          });
         }
       } catch {
         if (active) setError(true);
@@ -104,6 +107,68 @@ export function HistoryNotice() {
     </div>
   );
 }
+type HistoryCell = { at: string; state: string; label: string };
+// Hover uses the browser's native title tooltip. Scrolling beneath a stationary
+// pointer must not trigger React updates for each day that passes under it.
+const HistoryBars = memo(function HistoryBars({
+  cells,
+  label,
+  locale,
+  onSelect,
+}: {
+  cells: HistoryCell[];
+  label: string;
+  locale: string;
+  onSelect: (index: number | null) => void;
+}) {
+  const [focused, setFocused] = useState(-1);
+  return (
+    <div
+      className="trust-uptime-bars flex gap-px sm:gap-0.5"
+      role="group"
+      aria-label={label}
+    >
+      {cells.map((cell, index) => (
+        <button
+          type="button"
+          key={cell.at}
+          className={"uptime-cell " + cell.state}
+          tabIndex={
+            index === (focused < 0 ? cells.length - 1 : focused) ? 0 : -1
+          }
+          aria-label={cell.label}
+          title={cell.label}
+          onFocus={() => onSelect(index)}
+          onBlur={() => onSelect(null)}
+          onClick={() => onSelect(index)}
+          onKeyDown={(event) => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
+              return;
+            event.preventDefault();
+            const next =
+              event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? cells.length - 1
+                  : Math.max(
+                      0,
+                      Math.min(
+                        cells.length - 1,
+                        index +
+                          (event.key === "ArrowRight" ? 1 : -1) *
+                            (locale === "ar-SA" ? -1 : 1),
+                      ),
+                    );
+            setFocused(next);
+            (
+              event.currentTarget.parentElement?.children[next] as HTMLElement
+            )?.focus();
+          }}
+        />
+      ))}
+    </div>
+  );
+});
 export const Uptime = memo(
   function Uptime({
     service,
@@ -112,13 +177,11 @@ export const Uptime = memo(
   }) {
     const { t, locale, content } = useI18n(),
       { data, range, error } = useHistoryRange(),
-      [tip, setTip] = useState<number | null>(null),
-      [focused, setFocused] = useState(-1);
+      [tip, setTip] = useState<number | null>(null);
     const buckets =
       data?.services.find((s) => s.id === service.id)?.buckets || [];
     useEffect(() => {
       setTip(null);
-      setFocused(-1);
     }, [range]);
     const { count, cells, availabilityLabel } = useMemo(() => {
       const healthy = buckets.reduce((n, b) => n + b.healthy, 0),
@@ -187,56 +250,12 @@ export const Uptime = memo(
       );
     return (
       <div className="flex min-w-0 flex-col gap-2">
-        <div
-          className="flex gap-px sm:gap-0.5"
-          role="group"
-          aria-label={content(service, "name") + " · " + t(RANGE_LABELS[range])}
-        >
-          {cells.map((b, i) => {
-            return (
-              <button
-                type="button"
-                key={b.at}
-                className={"uptime-cell " + b.state}
-                tabIndex={
-                  i === (focused < 0 ? buckets.length - 1 : focused) ? 0 : -1
-                }
-                aria-label={b.label}
-                title={b.label}
-                onFocus={() => setTip(i)}
-                onBlur={() => setTip(null)}
-                onMouseEnter={() => setTip(i)}
-                onMouseLeave={() => setTip(null)}
-                onClick={() => setTip(i)}
-                onKeyDown={(e) => {
-                  if (
-                    !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)
-                  )
-                    return;
-                  e.preventDefault();
-                  const next =
-                    e.key === "Home"
-                      ? 0
-                      : e.key === "End"
-                        ? buckets.length - 1
-                        : Math.max(
-                            0,
-                            Math.min(
-                              buckets.length - 1,
-                              i +
-                                (e.key === "ArrowRight" ? 1 : -1) *
-                                  (locale === "ar-SA" ? -1 : 1),
-                            ),
-                          );
-                  setFocused(next);
-                  (
-                    e.currentTarget.parentElement?.children[next] as HTMLElement
-                  )?.focus();
-                }}
-              />
-            );
-          })}
-        </div>
+        <HistoryBars
+          cells={cells}
+          locale={locale}
+          label={content(service, "name") + " · " + t(RANGE_LABELS[range])}
+          onSelect={setTip}
+        />
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>{t("90 days")}</span>
           <span className="tabular-nums">{availabilityLabel}</span>

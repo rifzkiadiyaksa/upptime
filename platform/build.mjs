@@ -1,13 +1,42 @@
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
-const build = spawnSync(
-  process.platform === "win32" ? "npm.cmd" : "npm",
-  ["--prefix", "web", "run", "build"],
-  { stdio: "inherit", shell: process.platform === "win32" },
-);
-if (build.status !== 0) process.exit(build.status || 1);
+import { cp, mkdir, readFile, writeFile, readdir, rm } from "node:fs/promises";
+import { resolve, dirname } from "node:path";
+import { externalizeBootstrap } from "./static-html.mjs";
+function buildNext(consoleBuild = false) {
+  const build = spawnSync(
+    process.platform === "win32" ? "npm.cmd" : "npm",
+    ["--prefix", "web", "run", "build"],
+    {
+      stdio: "inherit",
+      shell: process.platform === "win32",
+      env: {
+        ...process.env,
+        NEXT_TELEMETRY_DISABLED: "1",
+        TRUST_CONSOLE_BUILD: consoleBuild ? "1" : "0",
+      },
+    },
+  );
+  if (build.status !== 0) process.exit(build.status || 1);
+}
+buildNext();
+async function prepareHtml(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = directory + "/" + entry.name;
+    if (entry.isDirectory()) await prepareHtml(path);
+    else if (entry.name.endsWith(".html"))
+      await writeFile(
+        path,
+        await externalizeBootstrap(await readFile(path, "utf8"), "web/out"),
+      );
+  }
+}
+await prepareHtml("web/out");
+const buildOutput = resolve("dist");
+if (dirname(buildOutput) !== process.cwd())
+  throw Error("Unexpected build output path");
+await rm(buildOutput, { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
-await cp("web/dist", "dist", { recursive: true });
+await cp("web/out", "dist", { recursive: true });
 await cp("frontend/public/logo.svg", "dist/logo.svg");
 await cp("frontend/public/favicon.svg", "dist/favicon.svg");
 let html = await readFile("dist/index.html", "utf8");
@@ -30,3 +59,12 @@ await writeFile(
 console.log(
   "Built static status UI. No website probes, Radar calls or database writes were performed.",
 );
+// A distinct, supported Next basePath keeps SSO assets isolated from its own app bundle.
+// Only this console export is used when publishing SSO's /status-console/ files.
+buildNext(true);
+await prepareHtml("web/out");
+const consoleHtml = await readFile("web/out/admin.html", "utf8");
+if (!consoleHtml.includes('src="/status-console/_next/static/')) {
+  throw Error("Next console export does not match the SSO mount path");
+}
+console.log("Built Next static admin console for the existing SSO host.");

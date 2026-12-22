@@ -164,6 +164,18 @@
   background: var(--warning);
 }
 
+/* Each plot has a fixed 24px height. Skip offscreen plot layout/paint without
+   estimating service-row heights, hiding accessible history, or moving scrollbars. */
+.trust-directory-scroll .trust-uptime-bars {
+  min-block-size: 24px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 24px;
+}
+
+.trust-directory-scroll .trust-uptime-bars:focus-within {
+  content-visibility: visible;
+}
+
 /* The viewport owns the desktop workspace height; only its directory is a scroll region.
    Short windows and zoomed layouts retain normal document flow so no sidebar content is lost. */
 @media (min-width: 1024px) and (min-height: 720px) {
