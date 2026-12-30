@@ -1,4 +1,3 @@
-import CalendarAccent from "./calendar-accent";
 import "./calendar.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -12,7 +11,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-US" suppressHydrationWarning>
-      <body><CalendarAccent/>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }

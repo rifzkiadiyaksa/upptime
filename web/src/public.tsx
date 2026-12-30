@@ -1,3 +1,4 @@
+import CalendarAccent from "../app/calendar-accent";
 import { LocalizedDialogContent as DialogContent } from "./localized-dialog";
 // Freshness and daily buckets intentionally use the real clock: stale measurements must never render as healthy.
 import {
@@ -884,7 +885,8 @@ function PublicDashboard() {
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <CalendarAccent/>
+<div className="flex items-center gap-2 text-xs text-muted-foreground">
           {view === "overview" && data && (
             <span className="hidden items-center gap-2 lg:inline-flex">
               <span>{t("Monitoring pipeline")}</span>
