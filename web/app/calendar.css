@@ -1,0 +1,24 @@
+/* Shared account palette. Only the decorative edge follows the calendar. */
+:root {
+ --rz-canvas:#fff; --rz-ink:#202124; --rz-card:#fff; --rz-muted:#f4f4f5;
+ --rz-edge:#e4e4e7; --rz-accent:#f6821f;--rz-muted-text:#606067;
+}
+:root.dark,:root[data-theme="dark"] {
+ --rz-canvas:#18181b; --rz-ink:#f4f4f5; --rz-card:#202124; --rz-muted:#27272a;
+ --rz-edge:#3f3f46;--rz-muted-text:#b4b4bc;
+}
+:root:is(html),:root.dark,:root[data-theme] {
+ --background:var(--rz-canvas);--foreground:var(--rz-ink);--card:var(--rz-card);--card-foreground:var(--rz-ink);
+ --popover:var(--rz-card);--popover-foreground:var(--rz-ink);--muted:var(--rz-muted);--muted-foreground:var(--rz-muted-text);
+ --border:var(--rz-edge);--primary:var(--rz-accent);--primary-foreground:#171717;
+}
+.rz-prefs.rz-prefs{--rp-bg:var(--rz-canvas);--rp-line:var(--rz-edge);--rp-text:var(--rz-ink)}
+.rz-calendar{position:fixed;z-index:35;inset:0 0 auto;height:0;pointer-events:none;color:#b38438;display:flex;justify-content:center}
+.rz-calendar[data-occasion=national]{color:#c73946}
+.rz-calendar[data-occasion=eid]{color:#199578}
+.rz-calendar[data-occasion=christmas]{color:#318867}
+.rz-calendar[data-occasion=kartini]{color:#bf6980}
+.rz-calendar::before{position:absolute;top:0;left:0;right:0;content:"";height:2px;background:linear-gradient(90deg,transparent,currentColor 38%,transparent 49%,transparent 51%,currentColor 62%,transparent);opacity:.58}
+.rz-calendar svg{flex:none;display:block}
+@media print, (forced-colors: active){.rz-calendar{display:none}}
+:fullscreen .rz-calendar{display:none}
