@@ -45,25 +45,17 @@ export default function CalendarAccent(){
     document.addEventListener("visibilitychange",update);
     return ()=>{clearTimeout(timer);window.removeEventListener("pageshow",update);document.removeEventListener("visibilitychange",update)};
   },[]);
-  if(!day)return null;
-  if(day.startsWith("newyear-")||day==="eid"||day==="christmas"){
-    const year=day.split("-")[1];
-    const burst=<svg aria-hidden="true" className="rz-burst" viewBox="0 0 98 38" width="98" height="38" fill="currentColor">
-      <g stroke="currentColor" strokeWidth="1.2" strokeLinecap="round">
-        {Array.from({length:16},(_,i)=><path key={i} transform={"rotate("+i*22.5+" 56 19)"} d={i%2?"M56 14V9":"M56 14V5M56 2v.6"}/>)}
-      </g>
-      <path d="M56 15l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM21 15l1.4 5.6L28 22l-5.6 1.4L21 29l-1.4-5.6L14 22l5.6-1.4zM86 6l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
-      <circle cx="34" cy="8" r="1.2"/><circle cx="80" cy="28" r="1.5"/><circle cx="5" cy="13" r="1"/>
-    </svg>;
-    return <div className="rz-season" data-occasion={year?"newyear":day}>
-      {burst}
-      <span className="rz-id">{year?"Selamat Tahun Baru":day==="eid"?"Selamat Idulfitri":"Selamat Natal"}</span>
-      <span className="rz-en">{year?"Happy New Year":day==="eid"?"Eid Mubarak":"Merry Christmas"}</span>
-      {year&&<strong>{year}</strong>}
-      {burst}
-    </div>;
-  }
-
+  useEffect(()=>{
+    if(!day||window.self!==window.top)return;
+    const root=document.documentElement;
+    const [occasion,year]=day.split("-");
+    root.dataset.fest=occasion;
+    if(year)root.style.setProperty("--fest-year",JSON.stringify(year));
+    return ()=>{delete root.dataset.fest;root.style.removeProperty("--fest-year")};
+  },[day]);
+  if(!day||window.self!==window.top)return null;
+  if(day.startsWith("newyear-")||day==="eid"||day==="christmas")
+    return <span hidden className="rz-season" aria-hidden="true"/>;
   return <div aria-hidden="true" className="rz-calendar" data-occasion={day}>
     <svg viewBox="0 0 100 12" fill="currentColor" width="100" height="12">
       <path d="M0 1H36L32 3H0M64 1H100V3H68"/>
