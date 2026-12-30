@@ -119,7 +119,7 @@ export function Shell({
             aria-label="Trust"
           >
             <img
-              src={admin ? "/status-console/logo.svg" : "./logo.svg"}
+              src={admin ? "/status-console/logo.svg" : "./brand-96.png"}
               width="36"
               height="36"
               alt=""

@@ -42,7 +42,7 @@ await cp("frontend/public/favicon.svg", "dist/favicon.svg");
 let html = await readFile("dist/index.html", "utf8");
 html = html.replace(
   "</head>",
-  "<link rel=\"icon\" href=\"./favicon.svg\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://sso.rifzki.my.id https://rifzki-status-intelligence.re-open.workers.dev; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self' https://sso.rifzki.my.id\"></head>",
+  "<link rel=\"icon\" href=\"./brand-96.png\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://sso.rifzki.my.id https://rifzki-status-intelligence.re-open.workers.dev; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self' https://sso.rifzki.my.id\"></head>",
 );
 await writeFile("dist/index.html", html);
 await writeFile("dist/CNAME", "status.rifzki.my.id\n");
