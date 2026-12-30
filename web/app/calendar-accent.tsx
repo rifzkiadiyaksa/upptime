@@ -13,16 +13,21 @@ function today(){
   const now = new Date();
   const parts = Object.fromEntries(jakarta.formatToParts(now).map(x=>[x.type,x.value]));
   const md = parts.month+"-"+parts.day;
-  const start = fitri.get(Number(parts.year));
-  if(start){
-    const delta = Date.parse(parts.year+"-"+md)-Date.parse(parts.year+"-"+start);
-    if(delta===0||delta===86400000)return "eid";
-  } else {
-    try {
-      const lunar = new Intl.DateTimeFormat("en-US-u-ca-islamic-umalqura",{month:"numeric",day:"numeric",timeZone:"Asia/Jakarta"});
-      const h = Object.fromEntries(lunar.formatToParts(now).map(x=>[x.type,x.value]));
-      if(lunar.resolvedOptions().calendar==="islamic-umalqura" && h.month==="10" && ["1","2"].includes(h.day))return "eid";
-    } catch {}
+  const year=Number(parts.year);
+  if(md>="12-26"||md<="01-03")return "newyear-"+(year+(md>="12-26"?1:0));
+  if(md>="12-20"&&md<="12-25")return "christmas";
+  // Five days before Eid through the third day after its start.
+  const lunar=new Intl.DateTimeFormat("en-US-u-ca-islamic-umalqura",{month:"numeric",day:"numeric",timeZone:"Asia/Jakarta"});
+  const date=Date.UTC(year,Number(parts.month)-1,Number(parts.day),5);
+  for(let offset=-3;offset<=5;offset++){
+    const candidate=new Date(date+offset*86400000);
+    const known=fitri.get(candidate.getUTCFullYear());
+    if(known){
+      if(candidate.toISOString().slice(5,10)===known)return "eid";
+    }else if(lunar.resolvedOptions().calendar==="islamic-umalqura"){
+      const h=Object.fromEntries(lunar.formatToParts(candidate).map(x=>[x.type,x.value]));
+      if(h.month==="10"&&h.day==="1")return "eid";
+    }
   }
   return annual.get(md)||"";
 }
@@ -41,6 +46,24 @@ export default function CalendarAccent(){
     return ()=>{clearTimeout(timer);window.removeEventListener("pageshow",update);document.removeEventListener("visibilitychange",update)};
   },[]);
   if(!day)return null;
+  if(day.startsWith("newyear-")||day==="eid"||day==="christmas"){
+    const year=day.split("-")[1];
+    const burst=<svg aria-hidden="true" className="rz-burst" viewBox="0 0 98 38" width="98" height="38" fill="currentColor">
+      <g stroke="currentColor" strokeWidth="1.2" strokeLinecap="round">
+        {Array.from({length:16},(_,i)=><path key={i} transform={"rotate("+i*22.5+" 56 19)"} d={i%2?"M56 14V9":"M56 14V5M56 2v.6"}/>)}
+      </g>
+      <path d="M56 15l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM21 15l1.4 5.6L28 22l-5.6 1.4L21 29l-1.4-5.6L14 22l5.6-1.4zM86 6l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+      <circle cx="34" cy="8" r="1.2"/><circle cx="80" cy="28" r="1.5"/><circle cx="5" cy="13" r="1"/>
+    </svg>;
+    return <div className="rz-season" data-occasion={year?"newyear":day}>
+      {burst}
+      <span className="rz-id">{year?"Selamat Tahun Baru":day==="eid"?"Selamat Idulfitri":"Selamat Natal"}</span>
+      <span className="rz-en">{year?"Happy New Year":day==="eid"?"Eid Mubarak":"Merry Christmas"}</span>
+      {year&&<strong>{year}</strong>}
+      {burst}
+    </div>;
+  }
+
   return <div aria-hidden="true" className="rz-calendar" data-occasion={day}>
     <svg viewBox="0 0 100 12" fill="currentColor" width="100" height="12">
       <path d="M0 1H36L32 3H0M64 1H100V3H68"/>

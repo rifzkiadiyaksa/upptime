@@ -22,3 +22,25 @@
 .rz-calendar svg{flex:none;display:block}
 @media print, (forced-colors: active){.rz-calendar{display:none}}
 :fullscreen .rz-calendar{display:none}
+
+.rz-season{
+  --gold:#f2c781;
+  display:flex;align-items:center;justify-content:center;gap:10px;flex:none;
+  height:38px;width:100%;overflow:hidden;white-space:nowrap;
+  background:radial-gradient(ellipse 46% 190% at 50% 120%,#54391f88,transparent),linear-gradient(105deg,#17181c,#282526 48%,#17181c);
+  color:#fff4dd;box-shadow:inset 0 -1px #c8a26555;
+  font:500 13px/1.2 system-ui,sans-serif;letter-spacing:.035em;
+}
+.rz-season[data-occasion=eid]{background:linear-gradient(110deg,#0f2926,#16473b,#0f2926)}
+.rz-season[data-occasion=christmas]{background:linear-gradient(110deg,#271d23,#572931,#271d23)}
+.rz-season strong{color:var(--gold);font:600 21px/1 Georgia,serif;letter-spacing:.04em}
+.rz-season .rz-burst{height:36px;width:min(22vw,98px);flex-shrink:1;min-width:0;color:var(--gold)}
+.rz-season .rz-burst:last-child{transform:scaleX(-1)}
+.rz-season .rz-en,html:lang(en) .rz-season .rz-id{display:none}
+html:lang(en) .rz-season .rz-en{display:inline}
+@media(max-width:420px){.rz-season{font-size:12px;gap:6px}.rz-season strong{font-size:19px}}
+body:has(>.rz-season)>.h-dvh,body:has(>.rz-season)>.shell{height:calc(100dvh - 38px);min-height:0}
+body:has(>.rz-season)>.shell{height:auto;min-height:calc(100dvh - 38px)}
+body:has(>.rz-season)>.auth-shell,body:has(>.rz-season)>.app-shell,body:has(>.rz-season)>.public-home{min-height:calc(100dvh - 38px)}
+body:has(.meeting-shell,.lk-room-container)>.rz-season{display:none}
+@media print{.rz-season{display:none}}
